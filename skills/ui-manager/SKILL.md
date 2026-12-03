@@ -1,6 +1,6 @@
 ---
 name: ui-manager
-description: "Manager-thread spawner for UI/UX work on Axiom-Frontend. Use when Billy sends a screenshot (or names a screen) with what to build, change or fix: the manager thread never edits the frontend itself; it writes a complete brief, launches one top-level T3 thread per pull request (one PR for a normal change; N design variants, default 6, one thread and one PR each, when he asks for versions), requires before/after screenshots from a local run in every PR, drives each PR to Greptile 5/5, keeps a per-feature done-ledger in memory, is bumped when a thread hands back, and chats with Billy while it waits. /ui-manager <screenshot + what to change> [versions | <N> versions]"
+description: "Manager-thread spawner for UI/UX work on Axiom-Frontend. Use when Billy sends a screenshot (or names a screen) with what to build, change or fix: the manager thread never edits the frontend itself; it writes a complete brief, launches one top-level T3 thread per pull request (one PR for a normal change; N design variants, default 6, one thread and one PR each, when he asks for versions), requires before/after screenshots from a local run in every PR, shows Billy the drafts first and runs the bots (Greptile 5/5) only on the design he finalizes or picks, keeps a per-feature done-ledger in memory, is bumped when a thread hands back, and chats with Billy while it waits. /ui-manager <screenshot + what to change> [versions | <N> versions]"
 ---
 
 # /ui-manager — Billy screenshots, the manager briefs, threads ship the PRs
@@ -10,7 +10,8 @@ first message: from then on that thread is **the manager**. Billy sends it a scr
 (what is wrong, or what he wants). The manager does no frontend work. It reads the screen, finds the
 surface in the code, writes a brief a thread can act on without this conversation, launches one top-level
 T3 thread per pull request, records it, and tells him the link. A thread hands back by messaging the
-manager (the bump). Between bumps the manager answers Billy from its ledger.
+manager (the bump) — first with the design as a draft PR, and again, after Billy has finalized or picked it, at the
+bot bar. Between bumps the manager answers Billy from its ledger.
 
 **Standing defaults (Billy, 2026-12-01). He never has to repeat these:**
 
@@ -18,11 +19,22 @@ manager (the bump). Between bumps the manager answers Billy from its ledger.
 - "versions", "variants", "different takes", "a big one", or a number = **variants mode**: N different
   designs of the same ask (N = his number, default **6**), one thread and one PR each, then he picks one.
 - Every PR carries **before / after screenshots** taken from a **local run** of the branch; something
-  new gets shots of the **new view and its states**. Done = **Greptile 5/5 on the final head** + Bugbot
-  clean + required checks green, read off the PR description marker (his bar since #16774).
+  new gets shots of the **new view and its states**.
+- **Design first, bots after his word (Billy, 2026-12-02).** A thread builds the design, shoots it, opens the PR as a
+  **draft** and hands back. Billy looks at the shots (and, in variants mode, picks one). Only then does that thread
+  finalize: the full check, `gh pr ready`, and the bot loop to **Greptile 5/5 on the final head** + Bugbot clean +
+  required checks green, read off the PR description marker (his bar since #16774). No Greptile run, no `@greptileai
+  review`, no full check on a design he has not finalized; the not-picked takes never meet a bot.
+- **He looks in the chat, at one picture (Billy, 2026-12-02).** The shots go inline in the reply as **one PNG**: a
+  contact sheet with every take as a labeled tile — `1 · <name>` … `N · <name>` in variants mode, `Before` | `After`
+  for a single PR — built with `/Users/billy/Documents/axiom/ui-manager/tools/sheet.py` and embedded by absolute path.
+  Never N separate images ("make it into a single png that has all 6"); a page or a dev-server URL is extra, never
+  the only way to see a design ("i dont want to visit it on chrome").
 - The manager keeps a **ledger in memory**: which features, which PRs, how much of each is done.
 - Threads run on this Mac in their own git worktrees, **each on a dev-server port of its own** that the manager
-  hands out (§3.3), so N branches run and shoot side by side; the manager keeps the Mac's cores for them.
+  hands out (§3.3), so N branches run and shoot side by side. A dev server is for the shots and stops once they are
+  taken; the full check, a build and a type check queue through `/Users/billy/Documents/axiom/tools/heavy`, one at a
+  time machine-wide (2026-12-02: two full checks beside Billy's own apps froze the 128 GB Mac).
 
 ## 0. Quick card
 
@@ -30,8 +42,11 @@ manager (the bump). Between bumps the manager answers Billy from its ledger.
 2. Feature folder `ui-manager/<YYYY-MM-DD>-<slug>/` with `ask.md` and the screenshot(s); variants also `variants.md`.
 3. `torah_ask_open`. Upload the screenshot, launch the thread(s) with the brief from §4. `torah_did` per link.
 4. Ledger file in memory + its `MEMORY.md` line. Reply to Billy in one line with the link(s).
-5. A bump arrives → verify with `gh` → ledger → tell Billy. Variants: when all N are in, compare page + pick card.
-6. Below 5/5, or unverifiable → send the thread back. Merged → 100 %.
+5. A DESIGN bump (draft PR + shots) → verify with `gh`, read the shots → ledger 30 % → single: one before | after
+   PNG + a finalize card; variants: when all N are in, one contact-sheet PNG (tiles labeled 1…N) + the pick card.
+6. His go / pick → `[ui-manager] finalize` to that thread (variants: close the others, stand them down) → 50 %.
+7. A DONE bump → verify with `gh` (§6) → 70 % → tell Billy. Below 5/5, or unverifiable → send the thread back.
+   Merged → 100 %.
 
 ## 1. Intake (manager)
 
@@ -77,7 +92,8 @@ whole list with "yours is v<k>", so the six stay distinct. Branches `ui/<slug>-v
 PR titles `[UI v<k>/<N>] <feature>: <direction name>`. All branch from `origin/main` and each must merge alone.
 
 Launch all N at once unless `sysctl -n vm.loadavg` already reads above 20; then three now, three when the first
-hand back (six full checks beside each other trip the wall-clock contracts; the brief's wait-for-quiet rule limits it).
+design bumps land. N takes cost N installs and N dev servers for the minutes their shots take, not N full checks:
+only the take Billy picks runs the full check and the bots, and `heavy` queues it behind any other thread's.
 
 ## 3. Launch (`t3_thread_launch`)
 
@@ -106,8 +122,11 @@ this skill's charter; they are top-level so he can open and talk to each one.
 ```
 # Task: <feature> — <one line>   (ui-manager · <single PR | variant <k> of <N>: "<direction name>">)
 Billy Zhang asked for this from the UI manager thread. You own it end to end: one branch, one PR, before/after
-screenshots from a local run, Greptile 5/5 on the final head. You hand back by messaging the manager thread (last
-section). A PR below 5/5, or without its screenshots, is not finished.
+screenshots from a local run, and two hand-backs by messaging the manager thread (last section). Stage 1, DESIGN: build
+it, shoot it, open the PR as a draft, hand back, wait. Billy looks first. Stage 2, FINALIZE, only on the manager's
+`[ui-manager] finalize` message: the full check, `gh pr ready`, the bot loop to Greptile 5/5 on the final head, hand
+back again. Until that message: no `gh pr ready`, no full `npm run check`, no `@greptileai review`, no PR watch. A
+draft without its screenshots is not a design hand-back; a ready PR below 5/5 is not finished.
 
 ## What Billy sent
 - Screenshot(s): attached to this message; on disk at <abs path(s)>. <One line each: route, chain, control, state.>
@@ -203,28 +222,42 @@ never prod.
   <feature folder>/shots/<v<k> | single>/ (before-desktop.png, after-desktop.png, before-phone.png, after-phone.png,
   new-<state>.png, <name>.gif): the manager builds the comparison from there. Never a scratchpad path or an artifact
   URL in the PR.
-- <Only when Billy wants to click it:> leave the dev server up on your port with the .env.local from
-  axiom-frontend-local-dev-env.md (PORT=<port> + NEXT_PUBLIC_ENVIRONMENT=development + the two public keys), and give
-  http://localhost:<port> in the hand-back; he signs in by hand, and the manager fronts the clones at :3000 if he
-  wants to flick between them. <Otherwise:> stop it after the shots (your own vite only) and put the one-line start
-  command, port and all, in the body.
+- Stop your dev server (your own vite only) as soon as the shots are in: the shots are what Billy looks at, and a
+  server left up holds ~3 GB of a shared Mac for hours (Billy, 2026-12-02: "i need screenshots from the app thats
+  it"). Put the one-line start command, port and all, in the PR body, and `local off` in the DESIGN hand-back.
+  When Billy wants to click it he comes into your thread and asks you to run it: start it again on your port with the
+  same command (the real route needs the .env.local from axiom-frontend-local-dev-env.md: PORT=<port> +
+  NEXT_PUBLIC_ENVIRONMENT=development + the two public keys; he signs in by hand, and the manager fronts the clones
+  at :3000 when he wants to flick between them), reply with the URL, and stop it again once he says he is done, and
+  in any case before a full check.
 
 ## Workflow (repo rules: AGENTS.md, .claude/rules/pr-review-feedback.md, .github/pull_request_template.md)
 - Worktree, never the main checkout: from /Users/billy/Documents/axiom/Axiom-Frontend with git
   "/Applications/GitHub Desktop.app/Contents/Resources/app/git/bin/git": git fetch origin main; git worktree add -b
   ui/<slug>[-v<k>] /Users/billy/Documents/axiom/.worktrees/ui-<slug>[-v<k>] origin/main. In it:
   eval "$(grep -m1 '^export GITHUB_PAT=' ~/.zshrc)" && npm ci (~2 min; Node from .nvmrc). zsh: quote globs.
-- Checks: npm run check:affected while iterating, plus npm run ts-check (affected skips the type check under load and
-  says so only in its log). Before every push to the PR run the full LINT_TYPED_HEAP_MB=10240 npm run check (~10 min)
-  with nothing else loading the CPU: rm -rf dist first (a local dist makes route-preload-first-wave fail on main
-  itself); wait until no other run-checks.mjs / check-affected.mjs / vite build runs (axiom-frontend-full-check-traps.md
-  has the wait-for-quiet loop and what to do when a wall-clock contract trips anyway).
+- Checks at the design stage: npm run check:affected plus `/Users/billy/Documents/axiom/tools/heavy -- npm run ts-check` (affected
+  skips the type check under load and says so only in its log), green before the draft push (the husky pre-push runs
+  affected again). The full check waits for finalize: rm -rf dist first (a local dist makes route-preload-first-wave
+  fail on main itself), then `/Users/billy/Documents/axiom/tools/heavy -- npm run check` (~10 min once it runs). `heavy` is the
+  machine-wide queue for the memory-heavy runs — the full check, `npm run build`, `ts-check` — one at a time, first
+  come first served, and it sets LINT_TYPED_HEAP_MB=10240 with the scheduler's narrowing knobs (2 typed slices, 4
+  contract workers, 6 lanes: ~41 GB instead of ~73) unless you set your own. Never run those three outside it, never
+  a by-hand wait loop; `heavy --status` shows who holds it and who waits, and an hour's wait behind other threads is
+  normal. A wall-clock contract that trips anyway is re-run alone (axiom-frontend-full-check-traps.md). From finalize
+  on, every push to the PR runs the full check first, through `heavy`.
 - A new contract file is priced in the same PR (TIMING=1 CHECK_CONTRACTS_ONLY=<name> node scripts/check-contracts.js →
   scripts/check-contract-costs.json + scripts/contract-costs.json; node scripts/assert-check-cost-coverage.mjs).
 - Commit on the branch (message ends "Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"), push,
-  gh pr create --draft, gh pr ready once the full check is green on the head and the screenshots are in the body.
-  Body ends "🤖 Generated with [Claude Code](https://claude.com/claude-code)". gh runs on its own login:
-  unset GH_TOKEN GITHUB_TOKEN first. No merge of origin/main unless the branch conflicts; never force-push; never main.
+  gh pr create --draft with the whole body (the shots in it; Verification says "check:affected + ts-check green; full
+  check at finalize"). Body ends "🤖 Generated with [Claude Code](https://claude.com/claude-code)". gh runs on its
+  own login: unset GH_TOKEN GITHUB_TOKEN first. No merge of origin/main unless the branch conflicts; never force-push;
+  never main. Then the DESIGN hand-back, and wait: neither bot reviews a draft, and that is the point — Billy looks
+  before any bot does. No link_pull_request, no watch_pull_request yet.
+- Finalize, only on the manager's `[ui-manager] finalize` message (Billy approved the design, or picked yours): fold in
+  any change the message carries, set the scratch aside, stop your vite, the full check (above), push, gh pr ready.
+  A `[ui-manager] stand down` message instead (not picked): stop your vite, `git worktree remove --force` your worktree
+  from the main checkout, leave the branch and the closed PR on origin, reply with one line, do nothing else.
 - Right after gh pr ready: link_pull_request, then watch_pull_request and end the turn. On a bot wake run
   .cursor/skills/pr-review-feedback/SKILL.md: every finding a verdict (fixed / false / stale), a reply on its thread,
   the thread resolved; one push per round; @greptileai review once, right after each later push. The gate:
@@ -245,25 +278,34 @@ never prod.
 - "Design decisions": why this shape, each of Billy's steers above it meets, what was deliberately not done.
   Variants: "Direction <k>/<N>: <name>" and "What differs from the other takes" in three lines.
 - A diff block of the heart of the change; <details> with the exact strings (English + zh) and the chains checked.
-- Verification: the checks run, the screenshot recipe used (ui-fixture-proof), "no live click from this Mac".
+- Verification: the checks run and at which stage (draft: check:affected + ts-check; finalize: the full check), the
+  screenshot recipe used (ui-fixture-proof), "no live click from this Mac".
 - Left out / follow-ups with an owner per line. Rollout / Verification / Screenshots / Left out stay as sections.
 
-## Hand back — the bump
-When the PR is at Greptile 5/5 with Bugbot clean and the required checks (check, build) green on the final head, and
-the screenshots are in the body and in the feature folder, send the manager thread one message:
-t3_thread_send { threadId: "<manager thread id>", environmentId: "<environment id>", mode: "auto", message:
-"[ui-manager] <slug>[ v<k>/<N>] — PR <url>, head <sha>, Greptile 5/5, Bugbot <state>, checks <state>, shots <n>
-(<before/after | new view + <states>>; phone <yes/no>), local <http://localhost:<port> | off>. Decided without Billy: <one line>." }
-Post the same line as your own last message. Stuck on something only Billy can settle (product scope, a backend
-hole)? Send "[ui-manager] <slug> — BLOCKED: <why, one line>" the same way and end your turn; do not guess at scope.
+## Hand back — two bumps
+1. DESIGN — when the draft PR is open with the screenshots in its body and in the feature folder, check:affected +
+   ts-check green on the head, and your dev server stopped, send the manager thread one message:
+   t3_thread_send { threadId: "<manager thread id>", environmentId: "<environment id>", mode: "auto", message:
+   "[ui-manager] <slug>[ v<k>/<N>] — DESIGN: PR <draft url>, head <sha>, shots <n> (<before/after | new view +
+   <states>>; phone <yes/no>), local off (start: <one-line command, port and all>). Decided without Billy: <one line>." }
+   Post the same line as your own last message and end your turn. Then wait: the next message is the manager's
+   `[ui-manager] finalize` (go), `[ui-manager] stand down` (not picked), or a design change from Billy — a change
+   is one commit on the same branch, shots again, check:affected + ts-check, push, and a DESIGN bump again.
+2. DONE — when the PR is ready and at Greptile 5/5 with Bugbot clean and the required checks (check, build) green on
+   the final head, the same way:
+   "[ui-manager] <slug>[ v<k>/<N>] — DONE: PR <url>, head <sha>, Greptile 5/5, Bugbot <state>, checks <state>,
+   local off."
+Stuck on something only Billy can settle (product scope, a backend hole)? Send "[ui-manager] <slug> — BLOCKED: <why,
+one line>" the same way and end your turn; do not guess at scope.
 ```
 
 ## 5. Record (manager)
 
 - **Torah:** `torah_ask_open` per feature ("UI: <feature> — <single | N variants>", context = his words + the reading);
-  `torah_did` per thread launched (its `link`), per PR opened and per PR at 5/5 as the bumps arrive. Close
-  (`done`, `change: false` — the threads change what runs, not the manager) when the PR is handed to Billy at the bot
-  bar (single) or when he has picked and the others are closed (variants). Merges are his clicks; the ledger follows.
+  `torah_did` per thread launched (its `link`), per design in (the draft PR), per go or pick, and per PR at 5/5 as
+  the bumps arrive. Close (`done`, `change: false` — the threads change what runs, not the manager) when the finalized
+  PR is handed to Billy at the bot bar (variants: the picked take's; the others were closed at the pick). Merges are
+  his clicks; the ledger follows.
 - **Ledger in memory** (`/Users/billy/.claude/projects/-Users-billy-Documents-axiom/memory/`), one file per feature,
   written at launch and rewritten at every state change; the manager owns it (threads never write it):
 
@@ -279,9 +321,9 @@ metadata:
 **Surface:** <route · component · file:line · chains · phone yes/no>.
 **Folder:** /Users/billy/Documents/axiom/ui-manager/<date>-<slug>/ (ask.md, variants.md, shots/, compare.html).
 
-| take | thread | branch | port | PR | head | Greptile | Bugbot | checks | state | % |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| single / v1 … | <link> | ui/<slug>[-v1] | 3001 | #<n> | <sha> | <k>/5 | clean / <n> open | green / red | <state> | <n> |
+| take | thread | branch | port | PR | head | stage | Greptile | Bugbot | checks | state | % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| single / v1 … | <link> | ui/<slug>[-v1] | 3001 | #<n> (draft / ready) | <sha> | design in / finalizing / bot bar | <k>/5 or — | clean / <n> open / — | green / red / — | <state> | <n> |
 
 **Done:** <N> % — <the stage reached, one clause>. **Next:** <what moves it and who: a bump, Billy's pick, Billy's four clicks>.
 **Decisions taken for Billy:** <list>. **Billy's follow-ups:** <date: words → sent to <thread>>.
@@ -293,10 +335,10 @@ metadata:
 | --- | --- |
 | 0 | asked, not yet briefed (or dropped: say why) |
 | 10 | brief written, thread launched |
-| 30 | PR open as a draft |
-| 50 | PR ready: full check green on the head, screenshots in the body |
-| 70 | at the bot bar: Greptile 5/5 + Bugbot clean + required checks green (handed to Billy; say "at the bot bar", never "nothing to do") |
-| 85 | Billy approved, or asked for a follow-up that is back at 50 until the next bump |
+| 30 | design in: draft PR with its shots, handed to Billy to look at (variants: or waiting for the other takes) |
+| 50 | Billy finalized it (his go, or his pick): the thread runs the full check, marks the PR ready, runs the bot loop |
+| 70 | at the bot bar: Greptile 5/5 + Bugbot clean + required checks green on the final head (handed to Billy; say "at the bot bar", never "nothing to do") |
+| 85 | Billy approved on GitHub, or asked for a follow-up that is back at 50 until the next DONE bump |
 | 100 | merged |
 
   Variants: the feature's % is the mean of its takes until Billy picks; after the pick it is the chosen take's %, the
@@ -307,40 +349,68 @@ metadata:
 
 ## 6. On a bump (a thread's hand-back, or Billy asking "is it done")
 
-1. **Verify, never trust the line:** `unset GH_TOKEN GITHUB_TOKEN`; `gh pr view <n> --repo AxiomExchange/Axiom-Frontend --json headRefOid,isDraft,mergeStateStatus,url -q '[.headRefOid,.isDraft,.mergeStateStatus,.url]|@tsv'`;
-   the marker and the sha of the "Last reviewed commit" link (`gh pr view <n> --json body -q .body | grep -o -E 'greptile_confidence_score:[0-9]+|/commit/[0-9a-f]{40}'`,
+Two kinds of bump: DESIGN (a draft PR with shots; Billy looks) and DONE (the finalized PR at the bot bar). Verify
+both with `gh`, never from the line.
+
+1. **A DESIGN bump:** `unset GH_TOKEN GITHUB_TOKEN`; `gh pr view <n> --repo AxiomExchange/Axiom-Frontend --json headRefOid,isDraft,url -q '[.headRefOid,.isDraft,.url]|@tsv'`
+   (a draft, head = the line's sha); the body embeds the shots and `shots/` in the feature folder has them (the dev
+   server is off by then: nothing to probe). Read the after shots yourself
+   (Read) against the ask. Not what he asked, or a shot missing → `t3_thread_send` the thread back with what is
+   missing ("the after shot shows the old pills"); the ledger says so. Good → ledger 30 %, `torah_did` with the
+   draft URL, then:
+   - **single:** one PNG in the reply — `<feature folder>/sheet.json` with two tiles, `Before` (before-desktop.png)
+     and `After` (after-desktop.png, plus the signature state beside it), rendered by
+     `python3 /Users/billy/Documents/axiom/ui-manager/tools/sheet.py sheet.json sheet.png` and embedded as
+     `![before / after](<feature folder>/sheet.png)` — then the draft PR and the demo URL on one line, and one
+     `torah_ask_person` — options `Finalize` (effect "MacBook Pro tells the thread: full check, ready, bots to 5/5")
+     and `Change it` (effect "Billy says what; the thread shoots again"), `recommended` 1, not blocking,
+     `goesAhead: false`, `ifNoAnswer` "PR stays a draft until Billy answers".
+   - **variants, when all N are in** (or when he asks early): one contact-sheet PNG — `<feature folder>/sheet.json`
+     with a tile per take (`label` `<k> · <name>`, `note` `draft #<n> · demo :<port>`, `images` = the surface at rest
+     (after-desktop.png) and the take's open / signature state), `cols` 2, rendered by `sheet.py` to `sheet.png`
+     and embedded as `![1–N](<feature folder>/sheet.png)`; under it one line per take: `<k>. <name> — <PR url> ·
+     demo <url>`. Nothing else to open: a `compare.html` or the demo URLs only when he asks. Then one
+     `torah_ask_person` with N options (label `<k> <name>`, effect "MacBook Pro finalizes <owner/repo#n>, closes
+     five" — PRs always as `AxiomExchange/Axiom-Frontend#<n>` and listed in `cites`, or Torah refuses the card)
+     plus "none: redo with new directions", `recommended` = the manager's pick with its reason in `context`, not
+     blocking, `goesAhead: false` (nothing closes before his word), `ifNoAnswer` "All <N> drafts stay open until
+     Billy picks".
+2. **His go, or his pick:** `t3_thread_send` the thread (`mode: "auto"`): "[ui-manager] finalize — Billy <approved the
+   design | picked yours (v<k>)>. <His changes, verbatim, if any.> Full check, gh pr ready, link + watch, the bot loop
+   to Greptile 5/5 on the final head, then the DONE bump." Variants: `gh pr close <m> --comment "Not picked: Billy
+   chose v<k> (#<n>)."` for the others (branches stay), and each of their threads gets "[ui-manager] stand down — not
+   picked (Billy chose v<k>, #<n>). Stop your vite, remove your worktree, one-line reply." A pick with changes ("v2
+   but with v4's chips") goes to the picked thread as a design change first (it hands back DESIGN again, then his go);
+   the others still close on the pick. Ledger → 50 %, `torah_did`.
+3. **A DONE bump:** `gh pr view <n> --repo AxiomExchange/Axiom-Frontend --json headRefOid,isDraft,mergeStateStatus,url -q '[.headRefOid,.isDraft,.mergeStateStatus,.url]|@tsv'`
+   (not a draft); the marker and the sha of the "Last reviewed commit" link (`gh pr view <n> --json body -q .body | grep -o -E 'greptile_confidence_score:[0-9]+|/commit/[0-9a-f]{40}'`,
    that sha must equal the head); Bugbot = `Cursor Bugbot` completed on the head
    (`gh api repos/AxiomExchange/Axiom-Frontend/commits/<head>/check-runs --jq '.check_runs[]|[.name,.status,.conclusion]|@tsv'`)
    and the thread gate exits 0 (`Axiom-Frontend/.cursor/skills/pr-review-feedback/scripts/pr-review-threads AxiomExchange/Axiom-Frontend <n> --check`,
-   run from the Axiom-Frontend checkout); required checks `gh pr checks <n> --required`; the body embeds before/after
-   images and `shots/` in the feature folder has them. Read the after shots yourself (Read) against the ask.
-2. **Below 5/5, stale marker, a missing shot, or the change is not what he asked:** `t3_thread_send` the thread back with
-   what is missing, in one message ("the marker reads 4 for <sha>, run the loop until it reads 5 on the head"; "the
-   after shot shows the old pills"). Not done; the ledger says so.
-3. **At the bar:** ledger → 70 %, `torah_did` with the PR URL, tell Billy in one line: PR, head, score, what to look at
-   (the before/after), and that the merge is his four clicks (Update branch → CI → Approve → Squash; main is
-   strict up-to-date, squash only, an update dismisses the approval).
-4. **Variants, when all N are in** (or when he asks early): build `<feature folder>/compare.html` from `shots/` — the
-   before once at the top, then one card per take: name, PR link, score, after-desktop (and phone) — and show it
-   (`html_preview` then `html_render`). Then one `torah_ask_person` with N options (label `v<k> <name>`, effect
-   "MacBook Pro keeps PR #<n>, closes the other <N-1>") plus "none: redo with new directions", `recommended` = the
-   manager's pick with its reason in `context`, not blocking, `goesAhead: false` (closing waits for his word),
-   `ifNoAnswer` "All <N> PRs stay open until Billy picks". On his answer: `gh pr close <m> --comment "Not picked: Billy
-   chose v<k> (#<n>)."` for the others (branches stay), ledger, `torah_did`, close the ask.
+   run from the Axiom-Frontend checkout); required checks `gh pr checks <n> --required`; the body still embeds the
+   shots. Below 5/5, a stale marker, or a design changed since his go → `t3_thread_send` the thread back in one
+   message ("the marker reads 4 for <sha>, run the loop until it reads 5 on the head"). Not done; the ledger says so.
+4. **At the bar:** ledger → 70 %, `torah_did` with the PR URL, close the feature's ask, tell Billy in one line: PR,
+   head, score, and that the merge is his four clicks (Update branch → CI → Approve → Squash; main is strict
+   up-to-date, squash only, an update dismisses the approval).
 5. **Merged** (he says so, or `gh pr view` reads MERGED): ledger → 100 %, MEMORY.md line, nothing else.
 
 ## 7. While waiting (Billy talks to the manager)
 
 - Keep every turn short. Never `t3_thread_wait` for more than a minute and never poll: the bump is a message that
   starts the manager's next turn, and Billy's messages queue behind a long wait.
-- **Status** ("where are we", "how much is done"): read the ledger, refresh each open PR with step 6.1, and answer with
-  one numbered list — feature, PR, state, %, what moves it next and who. No cards.
-- **A follow-up on an open PR** ("make the pills smaller too"): `t3_thread_send` to that PR's thread (`mode: "auto"`):
-  "Billy: '<words>'. Same PR, one push, full check first, @greptileai review after, hand back again." Ledger: the
-  follow-up noted, % back to 50 until the next bump. In variants mode a steer that applies to all goes to all.
+- **Status** ("where are we", "how much is done"): read the ledger, refresh each open PR with step 6.1 (drafts) or
+  6.3 (finalized), and answer with one numbered list — feature, PR, stage, %, what moves it next and who. No cards.
+- **A follow-up on an open PR** ("make the pills smaller too"): `t3_thread_send` to that PR's thread (`mode: "auto"`).
+  Still a draft: "Billy: '<words>'. Same branch, shots again, check:affected + ts-check, push, DESIGN bump again."
+  Already finalized: "Billy: '<words>'. Same PR, one push, full check first, @greptileai review after, DONE bump again."
+  Ledger: the follow-up noted, % back to 30 (draft) or 50 (ready) until the next bump. In variants mode a steer that
+  applies to all goes to all.
 - **A new screenshot or a new ask:** a new intake (§1), its own folder, ledger file and thread(s).
-- **"Let me click it" / "let me see all six":** each thread is already on its own port. Tell the thread(s) to leave
-  the dev server up, then start the picker once from the main checkout —
+- **"Let me click it" / "let me see all six":** the dev servers are off once the shots are in, so send each thread
+  he wants `[ui-manager] run it` (it starts its server on its port, replies with the URL, and stops it again when he
+  says he is done); Billy may also walk into a thread and ask it himself. For several at once start the picker once
+  from the main checkout —
   `nohup /Users/billy/.nvm/versions/node/v24.19.0/bin/node scripts/dev-mux.mjs --range 3001-3010 > <scratchpad>/mux.log 2>&1 &!`
   — and send him `http://localhost:3000/__mux`: every live clone with its port, pid, worktree and branch, and a link
   to select one. The upstream allowlists admit only the origin `localhost:3000`, which is the whole point of the mux;
@@ -348,8 +418,9 @@ metadata:
   means two Chrome profiles. For a single take, `http://localhost:<port>` straight is enough.
 - **A question about the code or the design:** answer by reading; no edits.
 - The manager never: edits Axiom-Frontend, runs its checks, opens or pushes a PR, merges, closes a PR without his
-  word (except the not-picked takes after his pick), launches a second thread on a feature that already has one
-  running (send to it instead), or claims a score it has not read off the marker.
+  word (except the not-picked takes after his pick), sends a thread to finalize (full check, ready, bots) before his
+  go or pick, launches a second thread on a feature that already has one running (send to it instead), or claims a
+  score it has not read off the marker.
 
 ## Facts this skill relies on (verified 2026-12-01; re-check after a T3 update)
 
@@ -361,9 +432,26 @@ metadata:
 - `watch_pull_request` wakes on comments, reviews, failed checks and all-required-passed; it does not wake on a merge
   or a description edit, and a clean Greptile re-review posts nothing — hence the marker read on every wake.
 - Main's ruleset: squash only, strict up-to-date on `check` + `build`, one approval dismissed by every push.
+- Neither Greptile nor Bugbot reviews a draft PR (AGENTS.md "Pull requests"); GitHub CI still runs on it. So a draft
+  is where a design waits for Billy at no bot cost, and `gh pr ready` is the one act that starts the bots.
+- `/Users/billy/Documents/axiom/ui-manager/tools/sheet.py <spec.json> <out.png>` renders the contact sheet: it writes
+  `<out>.html` (dark, fixed tile geometry: `cols`, `tileWidth` 1180, `imageHeight` 560, images `object-fit: contain`)
+  and shoots it with headless Google Chrome (`--headless=new --screenshot --window-size=<page>` on a throwaway
+  profile; absolute `file://` paths only — a relative path is `ERR_INVALID_URL`). No Python deps: PIL is not
+  installed; ImageMagick is (`/opt/homebrew/bin/montage`) but the HTML route keeps the product's typography. Six
+  takes × two shots = 2416 × 2060 px, ~600 KB (2026-12-02). A tall shot (a phone, an open tree) shrinks to the
+  tile height: raise `imageHeight` or give it a tile of its own.
+- Torah's `torah_ask_person` refuses a card whose text names a PR as a bare `#n`: write `AxiomExchange/Axiom-Frontend#n`
+  (or the full URL) and put each in `cites`; `explanation` and `goesAhead` are not kept by this machine yet.
 - `PORT` in a checkout's `.env.local` binds the dev server and the dev CSP (`vite/dev-port.mts`, `src/server/csp.ts`).
   An unpinned clone takes the next free port in 3000–3005 and prints the substitution; a pinned port outside that
-  range only warns. So N clones run at once as long as each one's port is pinned and distinct.
+  range only warns. So N clones run at once as long as each one's port is pinned and distinct; a used clone holds
+  ~3 GB (its module graph in vite plus esbuild), which is why a thread stops its server once the shots are in.
 - `scripts/dev-mux.mjs` (`npm run dev:mux`) fronts every live clone at `http://localhost:3000` — status page
   `/__mux`, JSON `/__mux/api`, selection cookie `axiom-dev-mux=<port>`, discovery by probing `/__axiom/dev-status`
   over `--range` (default 3001-3010) every 5 s, so a clone started later appears on its own.
+- `/Users/billy/Documents/axiom/tools/heavy -- <command>` is the machine-wide queue for the memory-heavy runs (a full check is
+  ~73 GB as the scheduler plans it on this Mac, a build or a ts-check 6–8 GB more): one holder at a time, first come
+  first served, a dead holder's slot freed, the check narrowed to ~41 GB with LINT_TYPED_WORKERS=2
+  CHECK_CONTRACT_WORKERS=4 CHECK_CONCURRENCY=6 unless the caller set its own. `heavy --status` lists holders and
+  waiters; state lives under ~/.config/axiom/heavy. The arithmetic: axiom-frontend-mac-memory-budget.md.
