@@ -241,8 +241,8 @@ never prod.
   affected again). The full check waits for finalize: rm -rf dist first (a local dist makes route-preload-first-wave
   fail on main itself), then `/Users/billy/Documents/axiom/tools/heavy -- npm run check` (~10 min once it runs). `heavy` is the
   machine-wide queue for the memory-heavy runs — the full check, `npm run build`, `ts-check` — one at a time, first
-  come first served, and it sets LINT_TYPED_HEAP_MB=10240 with the scheduler's narrowing knobs (2 typed slices, 4
-  contract workers, 6 lanes: ~41 GB instead of ~73) unless you set your own. Never run those three outside it, never
+  come first served, and it sets LINT_TYPED_HEAP_MB=10240 with the scheduler's narrowing knobs (2 typed slices, 6
+  contract workers, 6 lanes: ~47 GB instead of ~73) unless you set your own. Never run those three outside it, never
   a by-hand wait loop; `heavy --status` shows who holds it and who waits, and an hour's wait behind other threads is
   normal. A wall-clock contract that trips anyway is re-run alone (axiom-frontend-full-check-traps.md). From finalize
   on, every push to the PR runs the full check first, through `heavy`.
@@ -452,6 +452,6 @@ both with `gh`, never from the line.
   over `--range` (default 3001-3010) every 5 s, so a clone started later appears on its own.
 - `/Users/billy/Documents/axiom/tools/heavy -- <command>` is the machine-wide queue for the memory-heavy runs (a full check is
   ~73 GB as the scheduler plans it on this Mac, a build or a ts-check 6–8 GB more): one holder at a time, first come
-  first served, a dead holder's slot freed, the check narrowed to ~41 GB with LINT_TYPED_WORKERS=2
-  CHECK_CONTRACT_WORKERS=4 CHECK_CONCURRENCY=6 unless the caller set its own. `heavy --status` lists holders and
+  first served, a dead holder's slot freed, the check narrowed to ~47 GB with LINT_TYPED_WORKERS=2
+  CHECK_CONTRACT_WORKERS=6 CHECK_CONCURRENCY=6 unless the caller set its own. `heavy --status` lists holders and
   waiters; state lives under ~/.config/axiom/heavy. The arithmetic: axiom-frontend-mac-memory-budget.md.
