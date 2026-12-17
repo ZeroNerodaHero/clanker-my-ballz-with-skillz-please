@@ -64,6 +64,14 @@ button { cursor: pointer; }
 .topic { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; padding: 8px 10px; color: var(--t2); }
 .topic:hover { background: var(--bg2); } .topic.on { background: var(--bg3); color: var(--t1); }
 .topic small { display: block; color: var(--t3); font-size: 11px; }
+.topic { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.topic .tmain { flex: 1; min-width: 0; } .topic .ttitle { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tdone, .tdel { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 5px; border: 1px solid var(--line2); background: none; color: transparent; display: grid; place-items: center; padding: 0; font-size: 12px; }
+.tdone:hover { color: var(--t3); } .topic.isdone .tdone { background: var(--green); border-color: var(--green); color: #06070b; }
+.topic.isdone .ttitle { color: var(--t3); }
+.tdel { border: 0; color: var(--t3); visibility: hidden; font-size: 14px; } .topic:hover .tdel { visibility: visible; } .tdel:hover { color: var(--red); }
+.tbar { display: block; height: 3px; margin-top: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.tbar span { display: block; height: 100%; background: var(--amber); border-radius: 3px; transition: width .4s; }
 .topic .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); margin-left: 6px; vertical-align: 2px; animation: pulse 1s infinite alternate; }
 @keyframes pulse { to { opacity: .3; } }
 .newbtn { margin: 8px; padding: 8px; border-radius: 8px; border: 1px dashed var(--line2); background: none; color: var(--t2); }
@@ -266,9 +274,23 @@ const es = new EventSource('/api/events'); es.onmessage = soon;
 setInterval(() => api('/api/state').then((s) => { state = s; renderListen(); renderTopics(); }), 5000);
 
 function renderTopics() {
-  $('#topics').innerHTML = state.topics.map((t) => `<button class="topic ${t.slug === slug ? 'on' : ''}" data-slug="${esc(t.slug)}">${esc(t.title)}${t.running ? '<span class="dot"></span>' : ''}<small>${t.rounds} round${t.rounds === 1 ? '' : 's'} · ${t.variants} designs · ${ago(t.updatedAt)} ago</small></button>`).join('') || '<div class="empty" style="padding:20px 8px">No topics yet</div>';
+  // Each topic: done check, progress of its latest round while it runs, and a delete (to trash) on hover.
+  const ts = [...state.topics].sort((a, b) => (a.done - b.done) || b.updatedAt.localeCompare(a.updatedAt));
+  $('#topics').innerHTML = ts.map((t) => { const L = t.last, run = L && L.finished < L.total;
+    return `<div class="topic ${t.slug === slug ? 'on' : ''} ${t.done ? 'isdone' : ''}" data-slug="${esc(t.slug)}">
+      <button class="tdone" data-done="${esc(t.slug)}" title="${t.done ? 'Done — click to reopen' : 'Mark this UI done'}"><i class="ri-check-line"></i></button>
+      <span class="tmain"><span class="ttitle">${esc(t.title)}</span>
+      <small>${run ? `Round ${L.n} · ${L.finished}/${L.total}` : t.done ? 'Done' : `${t.rounds} round${t.rounds === 1 ? '' : 's'} · ${t.variants} designs`} · ${ago(t.updatedAt)} ago</small>
+      ${run ? `<span class="tbar"><span style="width:${Math.round((100 * L.finished) / L.total)}%"></span></span>` : ''}</span>
+      <button class="tdel" data-del="${esc(t.slug)}" title="Delete topic (moves it to the trash folder)"><i class="ri-delete-bin-line"></i></button></div>`; }).join('') || '<div class="empty" style="padding:20px 8px">No topics yet</div>';
 }
-$('#topics').onclick = (e) => { const b = e.target.closest('.topic'); if (b) location.hash = `#/t/${b.dataset.slug}`; };
+$('#topics').onclick = async (e) => {
+  const del = e.target.closest('[data-del]'), dn = e.target.closest('[data-done]');
+  if (del) { const t = state.topics.find((x) => x.slug === del.dataset.del);
+    if (!confirm(`Delete "${t?.title}"? It moves to the trash folder, not gone for good.`)) return;
+    await api(`/api/topics/${del.dataset.del}`, undefined, 'DELETE'); if (slug === del.dataset.del) { slug = null; topic = null; location.hash = ''; } toast('Moved to trash'); return refresh(true); }
+  if (dn) { const t = state.topics.find((x) => x.slug === dn.dataset.done); await api(`/api/topics/${dn.dataset.done}`, { done: !t.done }, 'PATCH'); return refresh(false); }
+  const b = e.target.closest('.topic'); if (b) location.hash = `#/t/${b.dataset.slug}`; };
 function renderListen() {
   const el = $('#listen'); const seen = state.agentSeen ? Date.now() - Date.parse(state.agentSeen) : Infinity;
   if (state.agentWaiting) { el.className = 'listen ok'; el.textContent = '● Chat is listening'; }

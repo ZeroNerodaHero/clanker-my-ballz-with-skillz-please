@@ -13,6 +13,7 @@
 //   node evo.mjs rerun <topic> <id>         put a failed or timed-out card back to working (same brief)
 //   node evo.mjs stop                       shut the server down
 //   node evo.mjs brief <topic> --brief-file F  replace the topic's brief (next round's agents read it)
+//   node evo.mjs delete <topic>             move a topic to the trash folder (nothing is destroyed)
 //   node evo.mjs say <topic> <text…>        a chat message from the agent, shown on the page
 //   node evo.mjs status <topic> <text…>     the one-line "what the agent is doing" under the chat
 //   node evo.mjs handled <queue id>         mark a page message as dealt with
@@ -64,10 +65,13 @@ function loadTopic(slug) {
   return t;
 }
 const saveTopic = (t) => { t.updatedAt = now(); writeJson(topicFile(t.slug), t); emit(t.slug); };
+// Each topic in the list carries its latest round's progress (done/total) and whether Billy marked it done.
 const listTopics = () => (fs.existsSync(topicsDir) ? fs.readdirSync(topicsDir) : [])
   .map(loadTopic).filter(Boolean)
-  .map((t) => ({ slug: t.slug, title: t.title, rounds: t.rounds.length, variants: Object.keys(t.variants).length,
-    running: Object.values(t.variants).filter((v) => v.status === 'running').length, updatedAt: t.updatedAt }))
+  .map((t) => { const last = t.rounds[t.rounds.length - 1]; const lv = last ? last.ids.map((id) => t.variants[id]) : [];
+    return { slug: t.slug, title: t.title, rounds: t.rounds.length, variants: Object.keys(t.variants).length,
+      running: Object.values(t.variants).filter((v) => v.status === 'running').length, updatedAt: t.updatedAt,
+      done: !!t.done, last: last ? { n: last.n, total: lv.length, finished: lv.filter((v) => v.status !== 'running').length } : null }; })
   .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
 function newTopic({ title, brief, count, models, effort }) {
@@ -257,7 +261,16 @@ async function handle(req, res) {
     const t = loadTopic(r[1]); if (!t) return json(res, 404, {});
     if (m === 'GET') return json(res, 200, { ...t, queue: queueAll().filter((q) => q.topic === t.slug && q.status !== 'handled') });
     if (m === 'PATCH') { const b = await body(req); if (b.title) t.title = b.title; if (typeof b.brief === 'string') t.brief = b.brief;
-      if (b.settings) t.settings = { ...t.settings, ...b.settings }; saveTopic(t); return json(res, 200, t); }
+      if (b.settings) t.settings = { ...t.settings, ...b.settings };
+      if ('done' in b) { t.done = !!b.done; t.doneAt = b.done ? now() : null; }
+      saveTopic(t); return json(res, 200, t); }
+    if (m === 'DELETE') {
+      // Never destroys anything: the folder moves to <home>/trash, and the topic's unhandled page messages are dropped.
+      const trash = path.join(HOME, 'trash'); fs.mkdirSync(trash, { recursive: true });
+      fs.renameSync(path.join(topicsDir, t.slug), path.join(trash, `${t.slug}--${now().replace(/[:.]/g, '-')}`));
+      writeJson(queueFile, queueAll().filter((q) => q.topic !== t.slug || q.status === 'handled'));
+      emit(t.slug); return json(res, 200, { deleted: t.slug, trash });
+    }
   }
   if ((r = p.match(/^\/api\/topics\/([^/]+)\/rounds$/)) && m === 'POST') { const t = loadTopic(r[1]); if (!t) return json(res, 404, {}); return json(res, 200, createRound(t, await body(req))); }
   if ((r = p.match(/^\/api\/topics\/([^/]+)\/variants\/([^/]+)$/)) && m === 'POST') {
@@ -368,6 +381,7 @@ async function main() {
     }
     case 'fail': return say(await api(`/api/topics/${f._[0]}/variants/${f._[1]}`, { body: { status: 'failed', error: f.error || '' } }) && 'marked failed');
     case 'brief': return say(await api(`/api/topics/${f._[0]}`, { method: 'PATCH', body: { brief: fs.readFileSync(f['brief-file'], 'utf8') } }) && 'brief updated');
+    case 'delete': return say(await api(`/api/topics/${f._[0]}`, { method: 'DELETE' }) && `moved ${f._[0]} to ${path.join(HOME, 'trash')}`);
     case 'say': return say(await api(`/api/topics/${f._[0]}/say`, { body: { text: f._.slice(1).join(' ') } }) && 'said');
     case 'status': return say(await api(`/api/topics/${f._[0]}/status`, { body: { text: f._.slice(1).join(' ') } }) && 'ok');
     case 'handled': return say(await api(`/api/queue/${f._[0]}`, { body: { status: 'handled' } }) && 'handled');
@@ -406,7 +420,7 @@ async function main() {
       fs.writeFileSync(path.join(dir, 'SHIP.md'), `# Ship ${v.id} — ${v.title}\n\nTopic: ${t.title}\n\n## The ask\n${t.brief}\n\n## The pick\n${v.summary}\n\n- Working slice: \`${path.join(dir, 'pick.html')}\` (open it at ${BASE}/v/${t.slug}/${v.id}/index.html)\n- Picture: \`${png}\`\n\n## Family line and Billy's notes\n${fam.map((x) => `- round ${x.round} · **${x.id}** ${x.title}${x.note ? ` — "${x.note}"` : ''}`).join('\n')}\n\n## The bar\nThe built version must match the pick. Before the PR goes to review, put the pick's picture and the build's\npicture side by side and fix every difference Billy did not ask for (no extra labels, outlines, search or tabs).\n`);
       return say({ folder: dir, ship: path.join(dir, 'SHIP.md'), picture: png });
     }
-    default: say(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 23).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+    default: say(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 24).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
   }
 }
 main().catch((e) => { console.error(String(e.message || e)); process.exit(1); });
