@@ -226,9 +226,9 @@ button:focus-visible,.x-t2:focus-visible{outline:0;box-shadow:var(--x-ring)!impo
 .n-r .who{width:96px;flex-shrink:0;line-height:14px;cursor:pointer}
 .n-r .who .x-id{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis}
 .n-r .who s{text-decoration:none;font-size:10px;color:rgb(var(--t3));display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.n-r input{flex:1;min-width:0;height:28px;border-bottom:1px solid rgb(var(--stroke1));font-size:12px;color:rgb(var(--t1))}
-.n-r input:focus{border-bottom-color:rgb(var(--primary))}
-.n-r input::placeholder,.x-ta::placeholder,.x-in::placeholder,.x-ni::placeholder{color:rgb(var(--t3))}
+.n-r textarea{flex:1;min-width:0;border-bottom:1px solid rgb(var(--stroke1));font-size:12px;color:rgb(var(--t1))}
+.n-r textarea:focus{border-bottom-color:rgb(var(--primary))}
+.n-r textarea::placeholder,.x-ta::placeholder,.x-in::placeholder,.x-ni::placeholder{color:rgb(var(--t3))}
 .n-r.old{opacity:.62;padding:2px 0}.n-r.old:hover,.n-r.old:focus-within{opacity:1}
 .n-r.old .who,.n-r.av .who{width:150px;display:flex;gap:8px;align-items:baseline}.n-r.old .who s,.n-r.av .who s{flex:1}
 .n-r.old input{height:24px}.n-r.old .x-ib,.n-r.av .x-ib{height:22px}
@@ -289,6 +289,8 @@ button:focus-visible,.x-t2:focus-visible{outline:0;box-shadow:var(--x-ring)!impo
 .x-stage .msg{color:rgb(var(--t3));font-size:12px}
 .x-ni{flex:1;height:28px;border-bottom:1px solid rgb(var(--stroke1));font-size:12px;color:rgb(var(--t1));min-width:0}
 .x-ni:focus{border-bottom-color:rgb(var(--primary))}
+/* notes are paragraphs: they wrap and grow with the text, up to a cap, then scroll */
+textarea.x-ni,.n-r textarea{height:auto;min-height:28px;max-height:168px;padding:6px 0;line-height:16px;resize:none;field-sizing:content;overflow-y:auto;white-space:pre-wrap;font-family:inherit;background:transparent}
 .x-csum{color:rgb(var(--t2));font-size:11.5px;line-height:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .x-cols{display:flex;flex:1;min-height:0}
 .x-cc{flex:1;border-right:1px solid rgb(var(--stroke1));display:flex;flex-direction:column;min-width:0}
@@ -388,9 +390,10 @@ button:focus-visible,.x-t2:focus-visible{outline:0;box-shadow:var(--x-ring)!impo
       <div style="padding:10px 14px;display:flex;flex-direction:column;gap:8px">
         <div class="x-csum" id="bigSum"></div>
         <div style="display:flex;align-items:center;gap:6px;font-size:11px;flex-wrap:wrap" class="t3" id="bigFam"></div>
+        <textarea class="x-ni" id="bigNote" rows="1" style="flex:none" placeholder="Note (also in the Notes tab)…"></textarea>
         <div style="display:flex;align-items:center;gap:6px">
           <button class="x-btn" id="bigPick"><i class="ri-check-line"></i>Pick</button>
-          <input class="x-ni" id="bigNote" placeholder="Note (also in the Notes tab)…">
+          <div style="flex:1"></div>
           <button class="x-btn danger" id="bigKill"><i class="ri-close-circle-line"></i>Kill</button>
           <button class="x-btn" id="bigCmp"><i class="ri-layout-column-line"></i>Compare</button>
           <button class="x-btn" id="bigMore" title="Ask the chat for a round grown from this one"><i class="ri-git-branch-line"></i>More like this</button>
@@ -769,7 +772,7 @@ function evoSplit() { const n = picks().length, total = topic.settings.count;
   if (per === null) per = n > 1 ? Math.max(1, Math.round(Math.ceil(total / 2) / n)) : total;
   if (mixed === null) mixed = n > 1 ? Math.floor(total / 2) : 0;
   if (n < 2) mixed = 0; return { n, per, mixed, single: per * n, count: n ? per * n + mixed : total }; }
-function nrow(p, kind) { const note = `<input data-n="${esc(p.id)}" data-kind="${kind}" value="${esc(p.note || '')}" placeholder="${kind === 'pick' ? 'What should the next round keep or change?' : 'Note…'}">`;
+function nrow(p, kind) { const note = `<textarea rows="1" data-n="${esc(p.id)}" data-kind="${kind}" placeholder="${kind === 'pick' ? 'What should the next round keep or change?' : 'Note…'}">${esc(p.note || '')}</textarea>`;
   if (kind === 'pick') return `<div class="n-r" data-id="${esc(p.id)}"><div class="x-tile" data-go="${esc(p.id)}" data-tile="${esc(p.id)}" title="Show on the canvas"></div><div class="who" data-go="${esc(p.id)}"><span class="x-id">${esc(p.id)}</span><s>${esc(p.title || '')}</s></div>${note}<button class="x-ib" data-un="${esc(p.id)}" data-tip="Unpick"><i class="ri-close-line"></i></button></div>`;
   return `<div class="n-r old" data-id="${esc(p.id)}"><div class="who" data-go="${esc(p.id)}"><span class="x-id">${esc(p.id)}</span><s>${esc(p.title || '')}</s></div>${note}</div>`; }
 function renderNotes() {
@@ -784,8 +787,8 @@ function renderNotes() {
     for (const c of ctx) h += `<div class="n-gh"><b>Round ${c.r.n}</b><span>grew from these · context</span>${c.r.note ? `<em title="${esc(c.r.note)}">${esc(c.r.note)}</em>` : ''}<span class="ln"></span><span class="mono">${c.ps.length}</span></div>` + c.ps.map((p) => nrow(p, 'ctx')).join('');
     box.innerHTML = h; box.scrollTop = st;
     $$('[data-tile]', box).forEach((t) => { const v = V(t.dataset.tile); if (v && v.status === 'done') t.innerHTML = frame(v, 94, 56).html; });
-    if (fk) { const i = box.querySelector(`input[data-n="${CSS.escape(fk[0])}"][data-kind="${fk[1]}"]`); if (i) { i.focus(); try { i.setSelectionRange(fk[2], fk[2]); } catch {} } }
-  } else for (const i of $$('input[data-n]', box)) { const v = V(i.dataset.n); if (v && document.activeElement !== i && i.value !== (v.note || '')) i.value = v.note || ''; }
+    if (fk) { const i = box.querySelector(`textarea[data-n="${CSS.escape(fk[0])}"][data-kind="${fk[1]}"]`); if (i) { i.focus(); try { i.setSelectionRange(fk[2], fk[2]); } catch {} } }
+  } else for (const i of $$('textarea[data-n]', box)) { const v = V(i.dataset.n); if (v && document.activeElement !== i && i.value !== (v.note || '')) i.value = v.note || ''; }
   let h = `<div class="n-gh"><b>Avoid these</b><span>${ks.length} killed · the next round steers away</span><span class="ln"></span></div>`;
   h += ks.map((k) => `<div class="n-r av" data-id="${esc(k.id)}"><div class="who" data-go="${esc(k.id)}"><span class="x-id">${esc(k.id)}</span><s>${esc(k.title || '')}</s></div><span class="why" title="${esc(k.note || '')}">${esc(k.note || 'killed in Round ' + k.round)}</span><button class="x-ib" data-rv="${esc(k.id)}" data-tip="Revive"><i class="ri-arrow-go-back-line"></i></button></div>`).join('') || '<div class="n-empty">Nothing killed.</div>';
   setHTML($('#nAvoid'), h);
@@ -867,7 +870,7 @@ function renderCmp() { const ds = S.cmp.map(V).filter(Boolean); if (ds.length < 
   if (key !== cmpKey) { cmpKey = key;
     $('#cmpCols').innerHTML = ds.map((d) => `<div class="x-cc" data-col="${esc(d.id)}"><div class="x-fh" style="height:38px"><span class="x-id">${esc(d.id)}</span><span class="x-ttl">${esc(d.title || '')}</span><span class="x-mod ${esc(d.model)}">${esc(d.model)}</span><span class="x-sp"></span><span data-par></span><button class="x-ib" data-rm="${esc(d.id)}" data-tip="Take out"><i class="ri-close-line"></i></button></div>
       <div class="x-stage" style="flex:1" data-pv>${d.status === 'done' ? `<div class="x-bframe"><iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups" src="${vurl(d)}" style="width:${sizeOf(d).w}px;height:${sizeOf(d).h}px"></iframe></div>` : `<div class="msg">${esc(d.status)}</div>`}</div>
-      <div style="padding:10px 12px;display:flex;flex-direction:column;gap:8px"><div class="x-csum" data-sum></div><input class="x-ni" data-cn="${esc(d.id)}" placeholder="Note…" style="flex:none"><div style="display:flex;gap:6px" data-acts></div></div></div>`).join('');
+      <div style="padding:10px 12px;display:flex;flex-direction:column;gap:8px"><div class="x-csum" data-sum></div><textarea class="x-ni" rows="1" data-cn="${esc(d.id)}" placeholder="Note…" style="flex:none"></textarea><div style="display:flex;gap:6px" data-acts></div></div></div>`).join('');
     requestAnimationFrame(scaleCmp); }
   for (const d of ds) { const col = $(`.x-cc[data-col="${CSS.escape(d.id)}"]`); if (!col) continue; col.classList.toggle('dead', !!d.dead);
     $('[data-sum]', col).textContent = d.summary || d.direction || '';
