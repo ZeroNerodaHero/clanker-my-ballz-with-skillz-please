@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UI evo</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ax/Axiom-Frontend/src/app/remixicon/remixicon-subset.css">
+<style>
+@font-face { font-family: Geist; src: url("/ax/Axiom-Frontend/public/fonts/geist-5.3.0/geist-latin-wght-normal.woff2") format('woff2'); font-weight: 100 900; }
+:root { --bg:#06070b; --bg2:#101114; --bg3:#18181a; --line:#22242d; --line2:#323542; --t1:#fcfcfc; --t2:#c8c9d1; --t3:#777a8c;
+  --blue:#526fff; --pink:#ff5c8a; --green:#2fe3ac; --amber:#f5b748; --red:#ff4d4d; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--t1); font: 13px/1.4 Geist, -apple-system, system-ui, sans-serif; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.app { display: grid; grid-template-columns: 220px 1fr 360px; height: 100vh; }
+/* left: topics */
+.side { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.brand { padding: 14px 16px; font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.brand i { color: var(--blue); }
+.topics { overflow: auto; flex: 1; padding: 0 8px 8px; }
+.topic { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; padding: 8px 10px; color: var(--t2); }
+.topic:hover { background: var(--bg2); } .topic.on { background: var(--bg3); color: var(--t1); }
+.topic small { display: block; color: var(--t3); font-size: 11px; }
+.topic .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); margin-left: 6px; vertical-align: 2px; animation: pulse 1s infinite alternate; }
+@keyframes pulse { to { opacity: .3; } }
+.newbtn { margin: 8px; padding: 8px; border-radius: 8px; border: 1px dashed var(--line2); background: none; color: var(--t2); }
+.newbtn:hover { color: var(--t1); border-color: var(--t3); }
+.newform { margin: 8px; display: none; flex-direction: column; gap: 6px; }
+.newform.on { display: flex; }
+.field { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; outline: none; width: 100%; }
+.field:focus { border-color: var(--line2); }
+textarea.field { resize: vertical; min-height: 60px; }
+.btn { background: var(--bg3); border: 1px solid var(--line2); border-radius: 8px; padding: 7px 12px; }
+.btn:hover { border-color: var(--t3); }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
+.btn.primary:disabled { opacity: .4; cursor: default; }
+/* middle: tree */
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.head { padding: 12px 20px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.head h1 { font-size: 16px; margin: 0; }
+.head .grow { flex: 1; }
+.listen { font-size: 12px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line2); color: var(--t3); }
+.listen.ok { color: var(--green); border-color: #1d5a48; } .listen.busy { color: var(--amber); border-color: #5c4a1e; } .listen.off { color: var(--red); border-color: #5c2424; }
+.settings { display: flex; gap: 8px; align-items: center; color: var(--t3); font-size: 12px; }
+.settings input[type=number] { width: 52px; }
+.settings label { display: flex; gap: 4px; align-items: center; }
+.brief { padding: 10px 20px; border-bottom: 1px solid var(--line); color: var(--t2); white-space: pre-wrap; max-height: 90px; overflow: auto; font-size: 12px; }
+.brief:empty { display: none; }
+.tree { flex: 1; overflow: auto; position: relative; padding: 8px 20px 80px; }
+.tree svg.links { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.round { margin-top: 22px; position: relative; z-index: 1; }
+.round h2 { font-size: 12px; font-weight: 600; color: var(--t3); text-transform: uppercase; letter-spacing: .06em; margin: 0 0 10px; }
+.round h2 b { color: var(--t1); }
+.round h2 q { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--t2); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.card { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; transition: border-color .15s, opacity .15s; }
+.card:hover { border-color: var(--line2); }
+.card.liked { border-color: var(--pink); box-shadow: 0 0 0 1px var(--pink); }
+.card.dim { opacity: .35; }
+.card.hl { border-color: var(--blue); }
+.ctop { display: flex; align-items: center; gap: 6px; padding: 8px 10px; }
+.cid { font-weight: 700; font-size: 14px; }
+.badge { font-size: 10px; padding: 1px 6px; border-radius: 99px; background: var(--bg3); color: var(--t3); border: 1px solid var(--line); }
+.badge.opus { color: #c7a6ff; } .badge.sonnet { color: #7fc8ff; } .badge.fable { color: #ffc07a; }
+.st { margin-left: auto; font-size: 11px; color: var(--t3); }
+.st.running { color: var(--amber); } .st.failed, .st.timeout { color: var(--red); }
+.thumb { position: relative; height: 280px; background: #000; overflow: hidden; cursor: zoom-in; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.thumb iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: var(--bg); }
+.thumb .wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--t3); font-size: 12px; }
+.spin { width: 18px; height: 18px; border: 2px solid var(--line2); border-top-color: var(--amber); border-radius: 50%; animation: spin .8s linear infinite; margin: 0 auto 6px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.cbody { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 6px; }
+.ctitle { font-weight: 600; }
+.csum { color: var(--t3); font-size: 12px; }
+.crow { display: flex; gap: 6px; align-items: center; }
+.heart { background: none; border: 1px solid var(--line2); border-radius: 8px; padding: 4px 8px; color: var(--t3); }
+.heart.on { color: var(--pink); border-color: var(--pink); }
+.note { font-size: 12px; min-height: 30px; padding: 5px 8px; }
+.kids { font-size: 11px; color: var(--t3); }
+.empty { color: var(--t3); padding: 60px 0; text-align: center; }
+/* right: chat */
+.chat { border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.chat h3 { margin: 0; padding: 14px 16px; font-size: 13px; border-bottom: 1px solid var(--line); }
+.msgs { flex: 1; overflow: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.msg { padding: 8px 10px; border-radius: 10px; max-width: 92%; white-space: pre-wrap; word-wrap: break-word; }
+.msg.billy { align-self: flex-end; background: #1d2550; }
+.msg.agent { align-self: flex-start; background: var(--bg3); }
+.msg small { display: block; color: var(--t3); font-size: 10px; margin-top: 3px; }
+.msg .k { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--blue); font-weight: 700; }
+.statusline { padding: 6px 14px; font-size: 12px; color: var(--amber); border-top: 1px solid var(--line); }
+.statusline:empty { display: none; }
+.evolve { border-top: 1px solid var(--line); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 12px; padding: 3px 8px; border-radius: 99px; border: 1px solid var(--pink); color: var(--pink); background: none; }
+.chip.none { border-color: var(--line2); color: var(--t3); }
+.erow { display: flex; gap: 8px; align-items: center; color: var(--t3); font-size: 12px; }
+.erow input[type=number] { width: 56px; }
+.compose { border-top: 1px solid var(--line); padding: 10px 14px; display: flex; gap: 8px; }
+.compose textarea { min-height: 40px; flex: 1; }
+/* modal */
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none; z-index: 20; }
+.modal.on { display: flex; }
+.mstage { flex: 1; display: flex; gap: 16px; align-items: center; justify-content: center; padding: 24px; overflow: auto; }
+.frame { position: relative; flex: none; }
+.frame > span { position: absolute; top: -20px; left: 0; color: var(--t3); font-size: 12px; }
+.frame iframe { border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); transform-origin: 0 0; }
+.mside { width: 340px; background: var(--bg2); border-left: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+.mside h4 { margin: 0; font-size: 18px; }
+.mside .x { align-self: flex-end; background: none; border: 0; color: var(--t3); font-size: 20px; }
+.plink { color: var(--blue); background: none; border: 0; padding: 0; }
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--bg3); border: 1px solid var(--line2); padding: 8px 14px; border-radius: 10px; display: none; z-index: 30; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><i class="ri-git-branch-line"></i> UI evo</div>
+    <div class="topics" id="topics"></div>
+    <button class="newbtn" id="newbtn">+ New topic</button>
+    <form class="newform" id="newform">
+      <input class="field" name="title" placeholder="What are we designing?" required>
+      <textarea class="field" name="brief" placeholder="The ask: what it is, where it sits, what must stay"></textarea>
+      <button class="btn primary">Create</button>
+    </form>
+  </aside>
+
+  <section class="main">
+    <div class="head">
+      <h1 id="title">Pick or create a topic</h1>
+      <span class="listen" id="listen">…</span>
+      <span class="grow"></span>
+      <div class="settings" id="settings" hidden>
+        <label>Swarm <input class="field" type="number" min="1" max="32" id="s-count"></label>
+        <label><input type="checkbox" value="opus" class="s-model"> Opus</label>
+        <label><input type="checkbox" value="sonnet" class="s-model"> Sonnet</label>
+        <label><input type="checkbox" value="fable" class="s-model"> Fable</label>
+        <select class="field" id="s-effort" style="width:auto"><option>medium</option><option>high</option><option>xhigh</option><option>max</option></select>
+        <label><input type="checkbox" id="s-lines" checked> Lines</label>
+      </div>
+    </div>
+    <div class="brief" id="brief"></div>
+    <div class="tree" id="tree"><svg class="links" id="links"></svg><div id="rounds"></div></div>
+  </section>
+
+  <aside class="chat">
+    <h3>Chat</h3>
+    <div class="msgs" id="msgs"></div>
+    <div class="statusline" id="status"></div>
+    <div class="evolve">
+      <div class="chips" id="chips"></div>
+      <div class="erow">
+        <label>Children <input class="field" type="number" min="1" max="32" id="e-count"></label>
+        <select class="field" id="e-mode" style="width:auto" title="Split: each liked design gets its own children. Blend: every child mixes all liked designs.">
+          <option value="split">Split across picks</option><option value="blend">Blend picks</option>
+        </select>
+      </div>
+      <textarea class="field" id="e-note" placeholder="What should change in the next round?"></textarea>
+      <button class="btn primary" id="evolve"><i class="ri-git-branch-line"></i> Evolve</button>
+    </div>
+    <form class="compose" id="compose">
+      <textarea class="field" id="say" placeholder="Talk to the agent (Enter sends)"></textarea>
+      <button class="btn">Send</button>
+    </form>
+  </aside>
+</div>
+
+<div class="modal" id="modal">
+  <div class="mstage" id="mstage"></div>
+  <div class="mside" id="mside"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const api = async (p, body, method) => { const r = await fetch(p, { method: method || (body ? 'POST' : 'GET'), headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); return r.status === 204 ? null : r.json(); };
+const ago = (iso) => { const s = (Date.now() - Date.parse(iso)) / 1000; return s < 60 ? `${s | 0}s` : s < 3600 ? `${(s / 60) | 0}m` : s < 86400 ? `${(s / 3600) | 0}h` : `${(s / 86400) | 0}d`; };
+const toast = (t) => { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (el.style.display = 'none'), 2500); };
+const sizeOf = (v) => { const [w, h] = String(v.size || '1280x800').split('x').map(Number); return { w: w || 1280, h: h || 800 }; };
+
+let state = { topics: [] }, topic = null, slug = null, hover = null, modalId = null, compareId = null;
+
+function route() { const m = location.hash.match(/^#\/t\/(.+)$/); slug = m ? decodeURIComponent(m[1]) : null; refresh(true); }
+addEventListener('hashchange', route);
+
+async function refresh(full) {
+  state = await api('/api/state');
+  renderTopics(); renderListen();
+  if (!slug && state.topics[0]) { location.hash = `#/t/${state.topics[0].slug}`; return; }
+  if (slug) { topic = await api(`/api/topics/${encodeURIComponent(slug)}`); if (topic && !topic.error) render(full); }
+}
+let pending; const soon = () => { clearTimeout(pending); pending = setTimeout(() => refresh(false), 120); };
+const es = new EventSource('/api/events'); es.onmessage = soon;
+setInterval(() => api('/api/state').then((s) => { state = s; renderListen(); renderTopics(); }), 5000);
+
+function renderTopics() {
+  $('#topics').innerHTML = state.topics.map((t) => `<button class="topic ${t.slug === slug ? 'on' : ''}" data-slug="${esc(t.slug)}">${esc(t.title)}${t.running ? '<span class="dot"></span>' : ''}<small>${t.rounds} round${t.rounds === 1 ? '' : 's'} · ${t.variants} designs · ${ago(t.updatedAt)} ago</small></button>`).join('') || '<div class="empty" style="padding:20px 8px">No topics yet</div>';
+}
+$('#topics').onclick = (e) => { const b = e.target.closest('.topic'); if (b) location.hash = `#/t/${b.dataset.slug}`; };
+function renderListen() {
+  const el = $('#listen'); const seen = state.agentSeen ? Date.now() - Date.parse(state.agentSeen) : Infinity;
+  if (state.agentWaiting) { el.className = 'listen ok'; el.textContent = '● Chat is listening'; }
+  else if (seen < 15 * 60e3) { el.className = 'listen busy'; el.textContent = '● Chat is working — messages queue'; }
+  else { el.className = 'listen off'; el.textContent = '● No chat listening — run /launch-ui-evo in T3'; }
+}
+
+$('#newbtn').onclick = () => { $('#newform').classList.toggle('on'); $('#newform [name=title]').focus(); };
+$('#newform').onsubmit = async (e) => { e.preventDefault(); const f = new FormData(e.target);
+  const t = await api('/api/topics', { title: f.get('title'), brief: f.get('brief'), fromPage: true });
+  e.target.reset(); e.target.classList.remove('on'); location.hash = `#/t/${t.slug}`; toast('Topic created — the chat will start round 1'); };
+
+function render(full) {
+  $('#title').textContent = topic.title; $('#brief').textContent = topic.brief || '';
+  $('#settings').hidden = false;
+  const s = topic.settings;
+  if (document.activeElement !== $('#s-count')) $('#s-count').value = s.count;
+  document.querySelectorAll('.s-model').forEach((c) => (c.checked = s.models.includes(c.value)));
+  $('#s-effort').value = s.effort;
+  if (document.activeElement !== $('#e-count') && !$('#e-count').value) $('#e-count').placeholder = s.count;
+  renderRounds(full); renderChat(); renderChips();
+  if (modalId) openModal(modalId, true);
+}
+const saveSettings = () => api(`/api/topics/${slug}`, { settings: { count: +$('#s-count').value || 16,
+  models: [...document.querySelectorAll('.s-model:checked')].map((c) => c.value), effort: $('#s-effort').value } }, 'PATCH');
+$('#s-count').onchange = saveSettings; $('#s-effort').onchange = saveSettings; document.querySelectorAll('.s-model').forEach((c) => (c.onchange = saveSettings));
+$('#s-lines').onchange = drawLinks;
+
+// Cards are kept by id so iframes do not reload on every update.
+const cardEls = new Map();
+function renderRounds(full) {
+  const host = $('#rounds');
+  if (full) { host.innerHTML = ''; cardEls.clear(); }
+  if (!topic.rounds.length) { host.innerHTML = `<div class="empty">No designs yet. ${state.agentWaiting ? 'The chat is listening — say what to design, or press Evolve to start round 1.' : 'Run /launch-ui-evo in a T3 chat.'}</div>`; cardEls.clear(); drawLinks(); return; }
+  if (host.querySelector('.empty')) host.innerHTML = '';
+  for (const r of topic.rounds) {
+    let sec = host.querySelector(`.round[data-n="${r.n}"]`);
+    if (!sec) { sec = document.createElement('section'); sec.className = 'round'; sec.dataset.n = r.n; sec.innerHTML = `<h2></h2><div class="cards"></div>`; host.appendChild(sec); }
+    const from = r.parents.length ? ` · ${r.mode === 'blend' ? 'blend of' : 'from'} <b>${r.parents.map(esc).join(', ')}</b>` : '';
+    const done = r.ids.filter((id) => topic.variants[id].status === 'done').length;
+    $('h2', sec).innerHTML = `Round <b>${r.n}</b>${from} · ${done}/${r.ids.length} done${r.note ? ` · <q>${esc(r.note)}</q>` : ''}`;
+    const cards = $('.cards', sec);
+    for (const id of r.ids) { let el = cardEls.get(id); if (!el) { el = makeCard(id); cardEls.set(id, el); cards.appendChild(el); } updateCard(el, topic.variants[id]); }
+  }
+  applyHover(); requestAnimationFrame(drawLinks);
+}
+function makeCard(id) {
+  const el = document.createElement('article'); el.className = 'card'; el.dataset.id = id;
+  el.innerHTML = `<div class="ctop"><span class="cid"></span><span class="badge"></span><span class="st"></span></div>
+    <div class="thumb"></div>
+    <div class="cbody"><div class="ctitle"></div><div class="csum"></div>
+      <div class="crow"><button class="heart" title="Like (pick for the next round)"><i class="ri-heart-line"></i></button>
+      <textarea class="field note" rows="1" placeholder="Note on this one…"></textarea></div><div class="kids"></div></div>`;
+  $('.heart', el).onclick = () => like(id, !topic.variants[id].liked);
+  const note = $('.note', el);
+  note.onchange = () => api(`/api/topics/${slug}/variants/${id}`, { note: note.value, ...(note.value && !topic.variants[id].liked ? { liked: true } : {}) });
+  $('.thumb', el).onclick = () => openModal(id);
+  el.onmouseenter = () => { hover = id; applyHover(); drawLinks(); }; el.onmouseleave = () => { hover = null; applyHover(); drawLinks(); };
+  return el;
+}
+function updateCard(el, v) {
+  $('.cid', el).textContent = v.id;
+  const b = $('.badge', el); b.textContent = `${v.model} · ${v.effort}`; b.className = `badge ${v.model}`;
+  const st = $('.st', el); st.className = `st ${v.status}`;
+  st.textContent = v.status === 'running' ? `working ${ago(v.startedAt)}` : v.status === 'done' ? (v.doneAt ? `${((Date.parse(v.doneAt) - Date.parse(v.startedAt)) / 1000 | 0)}s` : 'done') : v.status;
+  el.classList.toggle('liked', !!v.liked);
+  $('.heart', el).classList.toggle('on', !!v.liked); $('.heart i', el).className = v.liked ? 'ri-heart-fill' : 'ri-heart-line';
+  $('.ctitle', el).textContent = v.title || (v.status === 'running' ? '' : v.status === 'done' ? '(untitled)' : '');
+  $('.csum', el).textContent = v.status === 'failed' || v.status === 'timeout' ? (v.error || 'The agent did not finish.') : (v.summary || v.direction || '');
+  const note = $('.note', el); if (document.activeElement !== note) note.value = v.note || '';
+  const kids = Object.values(topic.variants).filter((x) => x.parents.includes(v.id)).map((x) => x.id);
+  $('.kids', el).textContent = kids.length ? `→ ${kids.join(', ')}` : '';
+  const th = $('.thumb', el); const key = `${v.status}|${v.doneAt || ''}|${v.size || ''}`;
+  if (th.dataset.key !== key) {
+    th.dataset.key = key;
+    if (v.status === 'done') {
+      const { w, h } = sizeOf(v); const cw = th.clientWidth || 280; const sc = Math.min(cw / w, 280 / h);
+      th.innerHTML = `<iframe loading="lazy" sandbox="allow-scripts allow-same-origin" src="/v/${slug}/${encodeURIComponent(v.id)}/index.html?t=${encodeURIComponent(v.doneAt || '')}" style="width:${w}px;height:${h}px;transform:scale(${sc});left:${Math.max(0, (cw - w * sc) / 2)}px"></iframe>`;
+    } else if (v.status === 'running') th.innerHTML = `<div class="wait"><div><div class="spin"></div>${esc(v.model)} is designing…</div></div>`;
+    else th.innerHTML = `<div class="wait"><div><i class="ri-error-warning-line"></i> ${esc(v.status)}<br><button class="btn" style="margin-top:8px" data-retry>Ask to retry</button></div></div>`;
+    const rb = th.querySelector('[data-retry]'); if (rb) rb.onclick = (e) => { e.stopPropagation(); send('retry', `Retry ${v.id}`, { picks: [{ id: v.id }] }); };
+  }
+}
+function family(id) { // ancestors + descendants
+  const s = new Set([id]); const up = [id];
+  while (up.length) { const x = up.pop(); for (const p of topic.variants[x]?.parents || []) if (!s.has(p)) { s.add(p); up.push(p); } }
+  const down = [id]; while (down.length) { const x = down.pop(); for (const v of Object.values(topic.variants)) if (v.parents.includes(x) && !s.has(v.id)) { s.add(v.id); down.push(v.id); } }
+  return s;
+}
+function applyHover() { const fam = hover ? family(hover) : null; for (const [id, el] of cardEls) { el.classList.toggle('dim', !!fam && !fam.has(id)); el.classList.toggle('hl', id === hover); } }
+function drawLinks() {
+  const svg = $('#links'); const tree = $('#tree');
+  svg.setAttribute('width', tree.scrollWidth); svg.setAttribute('height', tree.scrollHeight);
+  if (!topic || !$('#s-lines').checked) { svg.innerHTML = ''; return; }
+  const box = tree.getBoundingClientRect(); const fam = hover ? family(hover) : null; let d = '';
+  for (const v of Object.values(topic.variants)) for (const p of v.parents) {
+    const a = cardEls.get(p), b = cardEls.get(v.id); if (!a || !b) continue;
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    const x1 = ra.left + ra.width / 2 - box.left + tree.scrollLeft, y1 = ra.bottom - box.top + tree.scrollTop;
+    const x2 = rb.left + rb.width / 2 - box.left + tree.scrollLeft, y2 = rb.top - box.top + tree.scrollTop;
+    const on = fam ? fam.has(p) && fam.has(v.id) : false; const my = (y1 + y2) / 2;
+    d += `<path d="M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}" fill="none" stroke="${on ? '#526fff' : '#2c2f3b'}" stroke-width="${on ? 2.5 : 1.5}"/>`;
+  }
+  svg.innerHTML = d;
+}
+addEventListener('resize', () => { if (topic) { for (const el of cardEls.values()) $('.thumb', el).dataset.key = ''; renderRounds(false); } });
+
+async function like(id, on) { await api(`/api/topics/${slug}/variants/${id}`, { liked: on }); }
+function liked() { return topic ? Object.values(topic.variants).filter((v) => v.liked) : []; }
+function renderChips() {
+  const l = liked();
+  $('#chips').innerHTML = l.length ? l.map((v) => `<button class="chip" data-id="${esc(v.id)}" title="${esc(v.note || 'no note')}">♥ ${esc(v.id)}${v.note ? ' ✎' : ''}</button>`).join('')
+    : `<span class="chip none">${topic.rounds.length ? 'Like designs to grow from them' : 'Evolve with nothing liked = a fresh round'}</span>`;
+  $('#evolve').innerHTML = `<i class="ri-git-branch-line"></i> ${l.length ? `Evolve from ${l.map((v) => v.id).join(', ')}` : topic.rounds.length ? 'New fresh round' : 'Start round 1'}`;
+}
+$('#chips').onclick = (e) => { const c = e.target.closest('.chip[data-id]'); if (c) openModal(c.dataset.id); };
+
+async function send(kind, text, extra = {}) {
+  if (!slug) return;
+  await api(`/api/topics/${slug}/inbox`, { kind, text, ...extra });
+  toast(state.agentWaiting ? 'Sent' : 'Queued — the chat picks it up when it is listening');
+}
+$('#evolve').onclick = async () => {
+  const picks = liked().map((v) => ({ id: v.id, note: v.note || '' }));
+  const count = +$('#e-count').value || topic.settings.count;
+  await send('evolve', $('#e-note').value.trim(), { picks, count, mode: $('#e-mode').value });
+  // The picks are now this round's parents; clear the hearts so the next round starts clean. Notes stay on the cards.
+  await Promise.all(picks.map((p) => api(`/api/topics/${slug}/variants/${p.id}`, { liked: false })));
+  $('#e-note').value = ''; $('#e-count').value = '';
+};
+$('#compose').onsubmit = (e) => { e.preventDefault(); const t = $('#say').value.trim(); if (!t) return; send('chat', t); $('#say').value = ''; };
+$('#say').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#compose').requestSubmit(); } };
+
+function renderChat() {
+  const m = $('#msgs'); const atBottom = m.scrollHeight - m.scrollTop - m.clientHeight < 40;
+  const q = new Map((topic.queue || []).map((x) => [x.id, x]));
+  m.innerHTML = topic.chat.map((c) => {
+    const k = c.kind && c.kind !== 'chat' ? `<div class="k">${esc(c.kind)}${c.picks?.length ? ` · ${c.picks.map((p) => esc(p.id)).join(', ')}` : ''}${c.count ? ` · ${c.count}` : ''}${c.mode && c.picks?.length > 1 ? ` · ${esc(c.mode)}` : ''}</div>` : '';
+    const qs = c.queue && q.get(c.queue) ? ` · ${q.get(c.queue).status === 'new' ? 'waiting for the chat' : 'chat is on it'}` : '';
+    return `<div class="msg ${c.from}">${k}${esc(c.text)}<small>${ago(c.at)} ago${qs}</small></div>`;
+  }).join('') || '<div class="empty" style="padding:20px">Say what you want designed, then press Start round 1.</div>';
+  if (atBottom) m.scrollTop = m.scrollHeight;
+  $('#status').textContent = topic.status || '';
+}
+
+function frameHtml(v, maxW, maxH, label) {
+  const { w, h } = sizeOf(v); const sc = Math.min(1, maxW / w, maxH / h);
+  return `<div class="frame" style="width:${w * sc}px;height:${h * sc}px"><span>${esc(label)}</span><iframe sandbox="allow-scripts allow-same-origin" src="/v/${slug}/${encodeURIComponent(v.id)}/index.html?t=${encodeURIComponent(v.doneAt || '')}" style="width:${w}px;height:${h}px;transform:scale(${sc})"></iframe></div>`;
+}
+function openModal(id, soft) {
+  const v = topic.variants[id]; if (!v) return;
+  const changed = modalId !== id || !soft; modalId = id; $('#modal').classList.add('on');
+  const stage = $('#mstage');
+  if (changed || stage.dataset.key !== `${id}|${v.doneAt}|${compareId}`) {
+    stage.dataset.key = `${id}|${v.doneAt}|${compareId}`;
+    const W = innerWidth - 340 - 48, H = innerHeight - 70; const cmp = compareId && topic.variants[compareId];
+    stage.innerHTML = v.status !== 'done' ? `<div class="wait">${esc(v.status)}</div>` : cmp
+      ? frameHtml(cmp, W / 2 - 8, H, `${cmp.id} (parent)`) + frameHtml(v, W / 2 - 8, H, v.id) : frameHtml(v, W, H, `${v.id} · ${v.size || '1280x800'} · click and use it`);
+  }
+  const parents = v.parents.map((p) => `<button class="plink" data-cmp="${esc(p)}">${esc(p)}</button>`).join(', ');
+  $('#mside').innerHTML = `<button class="x" data-close>✕</button>
+    <h4>${esc(v.id)} · ${esc(v.title || '')}</h4>
+    <div><span class="badge ${v.model}">${esc(v.model)} · ${esc(v.effort)}</span> <span class="st ${v.status}">${esc(v.status)}</span></div>
+    <div class="csum">${esc(v.summary || v.direction || '')}</div>
+    ${v.parents.length ? `<div class="csum">Grew from ${parents}${compareId ? ` · <button class="plink" data-cmp="">stop comparing</button>` : ' · click one to compare side by side'}</div>` : ''}
+    <button class="heart ${v.liked ? 'on' : ''}" data-like style="align-self:flex-start"><i class="${v.liked ? 'ri-heart-fill' : 'ri-heart-line'}"></i> ${v.liked ? 'Liked' : 'Like'}</button>
+    <textarea class="field" id="m-note" placeholder="What you like, what should change…">${esc(v.note || '')}</textarea>
+    <span class="grow" style="flex:1"></span>
+    <button class="btn" data-more>More like this (asks the chat)</button>
+    <button class="btn primary" data-ship><i class="ri-rocket-line"></i> Ship this — build it for real</button>`;
+  $('#m-note').onchange = (e) => api(`/api/topics/${slug}/variants/${id}`, { note: e.target.value, ...(e.target.value && !v.liked ? { liked: true } : {}) });
+}
+$('#modal').onclick = async (e) => {
+  const t = e.target.closest('[data-close],[data-like],[data-ship],[data-cmp],[data-more]');
+  if (e.target === $('#modal') || e.target === $('#mstage') || t?.hasAttribute('data-close')) { $('#modal').classList.remove('on'); modalId = null; compareId = null; return; }
+  if (!t) return; const v = topic.variants[modalId];
+  if (t.hasAttribute('data-like')) await like(v.id, !v.liked);
+  if (t.hasAttribute('data-cmp')) { compareId = t.dataset.cmp || null; openModal(v.id); }
+  if (t.hasAttribute('data-more')) { await send('evolve', $('#m-note').value.trim(), { picks: [{ id: v.id, note: $('#m-note').value.trim() }], count: topic.settings.count, mode: 'split' }); }
+  if (t.hasAttribute('data-ship') && confirm(`Ship ${v.id} to /ui-manager? It becomes a real pull request.`)) { await send('ship', `Ship ${v.id}${$('#m-note').value.trim() ? ` — ${$('#m-note').value.trim()}` : ''}`, { picks: [{ id: v.id, note: $('#m-note').value.trim() }] }); $('#modal').classList.remove('on'); modalId = null; }
+};
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && modalId) { $('#modal').classList.remove('on'); modalId = null; compareId = null; } });
+
+route();
+</script>
+</body>
+</html>
