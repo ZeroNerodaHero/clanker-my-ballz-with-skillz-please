@@ -364,7 +364,7 @@ button:focus-visible,.x-t2:focus-visible{outline:0;box-shadow:var(--x-ring)!impo
     </div>
     <div class="x-cvui" style="left:12px;top:12px" id="rchips"></div>
     <div class="x-cvui x-tipup" style="left:12px;bottom:14px"><button class="x-ib" id="zOut" data-tip="Zoom out"><i class="ri-subtract-line"></i></button><span class="mono t2" id="zPct" style="min-width:38px;text-align:center;font-size:11px"></span><button class="x-ib" id="zIn" data-tip="Zoom in"><i class="ri-add-line"></i></button><span class="zs"></span><button class="x-ib" id="zFit" data-tip="Fit all rounds"><i class="ri-fullscreen-line"></i></button></div>
-    <div class="x-hint">drag to pan · ⌘ + scroll to zoom · double-click a card to open · drag a card into the chat</div>
+    <div class="x-hint">scroll to zoom · drag to pan · double-click a card to open · drag a card into the chat</div>
 
     <div class="x-pill" id="pill">
       <span class="chk" id="pillChk"><i class="ri-check-line"></i></span>
@@ -613,7 +613,11 @@ function fitRounds(rs, anim) { const bs = rs.map((r) => LAY.B[r]).filter(Boolean
   const k = Math.max(.08, Math.min((cw - 48) / w, (ch - 140) / h, 1.1)); setV({ k, x: (cw - w * k) / 2 - x1 * k, y: Math.max(58, (ch - 70 - h * k) / 2) }, anim); }
 function flyTo(id) { const p = LAY.P[id]; if (!p) return; const k = Math.max(VW.k, .6); setV({ k, x: cv.clientWidth / 2 - (p.x + CW / 2) * k, y: cv.clientHeight / 2 - (p.y + CH / 2) * k }, true); }
 function zoomAt(cx, cy, f, anim) { const r = cv.getBoundingClientRect(); const px = cx - r.left, py = cy - r.top; const nk = Math.max(.08, Math.min(2, VW.k * f)); setV({ k: nk, x: px - (px - VW.x) * nk / VW.k, y: py - (py - VW.y) * nk / VW.k }, anim); }
-cv.addEventListener('wheel', (e) => { e.preventDefault(); if (e.ctrlKey || e.metaKey) zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * .01)); else { VW.x -= e.deltaX; VW.y -= e.deltaY; applyV(); } }, { passive: false });
+// Scroll zooms around the pointer (pinch too); a sideways swipe or shift + scroll pans.
+cv.addEventListener('wheel', (e) => { e.preventDefault(); const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+  if (e.shiftKey) { VW.x -= e.deltaX || dy; applyV(); return; }
+  if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(dy)) { VW.x -= e.deltaX; applyV(); return; }
+  zoomAt(e.clientX, e.clientY, Math.exp(-dy * (e.ctrlKey ? .01 : .0025))); }, { passive: false });
 cv.addEventListener('mousedown', (e) => { if (e.button !== 0 || e.target.closest('.x-card,.x-rh')) return; e.preventDefault(); cv.classList.add('pan'); const sx = e.clientX, sy = e.clientY, ox = VW.x, oy = VW.y;
   const mv = (ev) => { VW.x = ox + ev.clientX - sx; VW.y = oy + ev.clientY - sy; applyV(); }; const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); cv.classList.remove('pan'); };
   document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); });
