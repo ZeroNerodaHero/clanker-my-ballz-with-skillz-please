@@ -364,7 +364,7 @@ button:focus-visible,.x-t2:focus-visible{outline:0;box-shadow:var(--x-ring)!impo
     </div>
     <div class="x-cvui" style="left:12px;top:12px" id="rchips"></div>
     <div class="x-cvui x-tipup" style="left:12px;bottom:14px"><button class="x-ib" id="zOut" data-tip="Zoom out"><i class="ri-subtract-line"></i></button><span class="mono t2" id="zPct" style="min-width:38px;text-align:center;font-size:11px"></span><button class="x-ib" id="zIn" data-tip="Zoom in"><i class="ri-add-line"></i></button><span class="zs"></span><button class="x-ib" id="zFit" data-tip="Fit all rounds"><i class="ri-fullscreen-line"></i></button></div>
-    <div class="x-hint">scroll to zoom · drag to pan · double-click a card to open · drag a card into the chat</div>
+    <div class="x-hint">scroll to zoom · drag or middle-drag to pan · double-click a card to open · drag a card into the chat</div>
 
     <div class="x-pill" id="pill">
       <span class="chk" id="pillChk"><i class="ri-check-line"></i></span>
@@ -618,7 +618,8 @@ cv.addEventListener('wheel', (e) => { e.preventDefault(); const dy = e.deltaMode
   if (e.shiftKey) { VW.x -= e.deltaX || dy; applyV(); return; }
   if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(dy)) { VW.x -= e.deltaX; applyV(); return; }
   zoomAt(e.clientX, e.clientY, Math.exp(-dy * (e.ctrlKey ? .01 : .0025))); }, { passive: false });
-cv.addEventListener('mousedown', (e) => { if (e.button !== 0 || e.target.closest('.x-card,.x-rh')) return; e.preventDefault(); cv.classList.add('pan'); const sx = e.clientX, sy = e.clientY, ox = VW.x, oy = VW.y;
+// Left drag pans on empty canvas; middle drag pans from anywhere, cards included.
+cv.addEventListener('mousedown', (e) => { if (!(e.button === 1 || (e.button === 0 && !e.target.closest('.x-card,.x-rh')))) return; e.preventDefault(); cv.classList.add('pan'); const sx = e.clientX, sy = e.clientY, ox = VW.x, oy = VW.y;
   const mv = (ev) => { VW.x = ox + ev.clientX - sx; VW.y = oy + ev.clientY - sy; applyV(); }; const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); cv.classList.remove('pan'); };
   document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); });
 const center = () => { const r = cv.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
