@@ -270,6 +270,7 @@ button:focus-visible,.x-t2:focus-visible{outline:0;box-shadow:var(--x-ring)!impo
 .x-when{font-size:10px;color:rgb(var(--t3));margin-top:2px;white-space:normal}
 .x-status{display:flex;align-items:center;gap:8px;padding:6px 14px;font-size:11.5px;color:rgb(var(--yellow));border-top:1px solid rgb(var(--stroke1));flex-shrink:0}
 .x-status:empty{display:none}
+.x-status b{color:rgb(var(--t1));font-weight:600}.x-status .x-rprog{flex:1;margin:0 0 0 4px;height:3px}
 #x-comp{border-top:1px solid rgb(var(--stroke1));padding:8px 10px;flex-shrink:0}
 #x-att{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}#x-att:empty{display:none}
 #x-att .x-tag i[data-ar]{cursor:pointer}
@@ -902,7 +903,13 @@ function renderChat() { const m = $('#x-msgs'); const atBottom = m.scrollHeight 
     return `<div class="x-msg ${c.from === 'billy' ? 'me' : ''}">${rf}${esc(c.text)}<div class="x-when">${ago(c.at)} ago${qs}</div></div>`; }).join('');
   if (!h) h = `<div class="n-empty" style="text-align:center;padding:20px">Say what you want designed, then press Start round 1.</div>`;
   setHTML(m, h); if (atBottom) m.scrollTop = m.scrollHeight;
-  setHTML($('#x-status'), topic.status ? `<span class="x-dot work"></span><span>${esc(topic.status)}</span>` : ''); }
+  setHTML($('#x-status'), roundStatus()); }
+// While the latest round runs: finished agents / agents asked for, as a bar. Otherwise the chat's own status line.
+function roundStatus() { const r = topic.rounds[topic.rounds.length - 1]; const ds = r ? r.ids.map((id) => topic.variants[id]).filter(Boolean) : [];
+  const run = ds.filter((d) => d.status === 'running').length;
+  if (!run) return topic.status ? `<span class="x-dot work"></span><span>${esc(topic.status)}</span>` : '';
+  const fin = ds.length - run, fl = ds.filter((d) => d.status === 'failed').length;
+  return `<span class="x-dot work"></span><span class="mono" title="${esc(topic.status || '')}">Round ${r.n} · <b>${fin}/${ds.length}</b> agents done${fl ? ` · ${fl} failed` : ''}</span><div class="t-prog x-rprog"><b style="width:${Math.round(100 * fin / ds.length)}%"></b></div>`; }
 $('#x-msgs').addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) { if (V(g.dataset.go)) goTo(g.dataset.go); return; }
   const r = e.target.closest('[data-round]'); if (r) { fitRounds([+r.dataset.round], true); return; } const i = e.target.closest('[data-img]'); if (i) window.open(i.dataset.img, '_blank'); });
 let refs = [];
