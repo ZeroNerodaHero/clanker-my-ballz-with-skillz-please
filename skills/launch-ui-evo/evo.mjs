@@ -18,6 +18,7 @@
 //   node evo.mjs handled <queue id>         mark a page message as dealt with
 //   node evo.mjs show <topic>               the tree as text
 //   node evo.mjs shot <topic> <id> <out.png> [--size WxH]
+//   node evo.mjs sheet <topic> [--round n] [--cols 4]  one labeled PNG of a round, for the T3 reply
 //   node evo.mjs ship <topic> <id>          write the ship pack (HTML, shot, lineage, notes) and print its folder
 
 import http from 'node:http';
@@ -35,6 +36,7 @@ const AX = process.env.UI_EVO_AX_ROOT || '/Users/billy/Documents/axiom';
 // Only these parts of AX are served (the kit's fonts and icons point into them).
 const AX_ALLOW = ['Axiom-Frontend/public/', 'Axiom-Frontend/src/app/remixicon/'];
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const SHEET = process.env.UI_EVO_SHEET || '/Users/billy/Documents/axiom/ui-manager/tools/sheet.py';
 const BASE = `http://127.0.0.1:${PORT}`;
 const DEFAULTS = { count: 16, models: ['opus', 'sonnet', 'fable'], effort: 'high', timeoutMin: 8 };
 
@@ -100,7 +102,8 @@ function createRound(t, { parents = [], mode = 'split', count, note = '', direct
     if (!parents.length) { id = String(Object.keys(t.variants).length + 1); ps = []; }
     else if (mode === 'blend' && parents.length > 1) { id = `r${n}-${i + 1}`; ps = parents; }
     else { const p = parents[i % parents.length]; id = childLabel(t, p); ps = [p]; }
-    const v = { id, round: n, parents: ps, model: models[i % models.length], effort: t.settings.effort,
+    const model = models[i % models.length];
+    const v = { id, round: n, parents: ps, model, effort: (t.settings.efforts || {})[model] || t.settings.effort,
       direction: directions[i] || '', status: 'running', startedAt: now(), title: '', summary: '', size: null, liked: false, note: '' };
     t.variants[id] = v;
     round.ids.push(id);
@@ -346,6 +349,20 @@ async function main() {
       return say(lines.join('\n'));
     }
     case 'shot': return say(shot(f._[0], f._[1], f._[2], f.size));
+    case 'sheet': {
+      // One PNG of a round (default: the newest) for the T3 reply: every done card as a labeled tile.
+      const t = loadTopic(f._[0]); if (!t) throw new Error('no such topic');
+      const r = f.round ? t.rounds.find((x) => x.n === +f.round) : t.rounds[t.rounds.length - 1]; if (!r) throw new Error('no rounds yet');
+      const dir = path.join(topicsDir, t.slug, 'sheets', `r${r.n}`); fs.mkdirSync(dir, { recursive: true });
+      const takes = [];
+      for (const id of r.ids) { const v = t.variants[id]; if (v.status !== 'done') continue;
+        takes.push({ label: `${id} · ${v.title || ''}`, note: v.model, images: [shot(t.slug, id, path.join(dir, `${id}.png`))] }); }
+      const spec = path.join(dir, 'spec.json'); const out = f.out || path.join(dir, `round-${r.n}.png`);
+      writeJson(spec, { title: `${t.title} · round ${r.n}${r.parents.length ? ` from ${r.parents.join(', ')}` : ''} · ${takes.length}/${r.ids.length} done`, cols: +(f.cols || 4), tileWidth: 560, imageHeight: +(f.height || 560), takes });
+      const res = spawnSync('python3', [SHEET, spec, out], { encoding: 'utf8', timeout: 180e3 });
+      if (!fs.existsSync(out)) throw new Error(`sheet failed: ${res.stdout} ${res.stderr}`);
+      return say(out);
+    }
     case 'ship': {
       const t = loadTopic(f._[0]); const v = t && t.variants[f._[1]]; if (!v) throw new Error('no such variant');
       const dir = path.join(topicsDir, t.slug, 'ship', v.id); fs.mkdirSync(dir, { recursive: true });
@@ -355,7 +372,7 @@ async function main() {
       fs.writeFileSync(path.join(dir, 'SHIP.md'), `# Ship ${v.id} — ${v.title}\n\nTopic: ${t.title}\n\n## The ask\n${t.brief}\n\n## The pick\n${v.summary}\n\n- Working slice: \`${path.join(dir, 'pick.html')}\` (open it at ${BASE}/v/${t.slug}/${v.id}/index.html)\n- Picture: \`${png}\`\n\n## Family line and Billy's notes\n${fam.map((x) => `- round ${x.round} · **${x.id}** ${x.title}${x.note ? ` — "${x.note}"` : ''}`).join('\n')}\n\n## The bar\nThe built version must match the pick. Before the PR goes to review, put the pick's picture and the build's\npicture side by side and fix every difference Billy did not ask for (no extra labels, outlines, search or tabs).\n`);
       return say({ folder: dir, ship: path.join(dir, 'SHIP.md'), picture: png });
     }
-    default: say(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 22).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+    default: say(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 23).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
   }
 }
 main().catch((e) => { console.error(String(e.message || e)); process.exit(1); });

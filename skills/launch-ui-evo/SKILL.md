@@ -22,8 +22,8 @@ EVO=/Users/billy/Documents/axiom/.claude/skills/launch-ui-evo/evo.mjs     # node
 **Standing defaults (Billy, 2026-12-17).** Swarm **16**. Models **mixed Opus / Sonnet / Fable, round-robin, at
 effort high**: not penny-pinching, but a round must land in **minutes, not 30**. Agents build **working slices of
 only the piece asked about** ("if I ask for a search bar you don't need the settings code"). **This chat runs the
-agents** (the page cannot; it only queues). **Ship → /ui-manager**. Billy can change swarm, models and effort per
-topic on the page; read them from `node $EVO show <topic>`, never assume.
+agents** (the page cannot; it only queues). **Ship → /ui-manager**. Billy can change swarm size, models, effort per model and the time limit
+per topic in the page's Agents menu; read them from `node $EVO show <topic>`, never assume.
 
 ## 1. Start
 
@@ -96,8 +96,12 @@ A message is `{id, topic, kind, text, picks:[{id, note}], count, mode, liked:[�
 4. Each agent puts its own card on the page (`evo done`). A card still working after `timeoutMin` (8) turns
    "timeout" by itself, so nothing waits on a stuck agent. When the Agent calls return:
    `node $EVO show <topic>`, then `node $EVO say <topic> "Round <N> is in: <done>/<count>. <one line on the spread>."`
-   and `node $EVO status <topic> ""`. The reply in T3 is one or two lines: what landed, and the page link.
-   The page is where he looks; send no contact sheet unless he asks.
+   and `node $EVO status <topic> ""`.
+5. **Picture in the reply (Billy, 2026-12-17: "until we refine this, the thread still sends me an image I can
+   choose with").** `node $EVO sheet <topic>` shoots every finished card of the newest round into one labeled PNG
+   (`<id> · <title>  <model>`, 4 across, about 10 s) and prints its path. Embed it in the T3 reply by absolute path,
+   with one line per card only if he asked; plus the page link. He may pick from the reply ("13 and 4, bigger
+   coins") or from the page: a pick from the reply is an evolve exactly like one from the page.
 
 Measured 2026-12-17: one slice takes an agent **30–95 s** (Opus ≈ 40–70 s, Sonnet ≈ 30–50 s, Fable ≈ 90 s), so a
 16-agent round lands in about 2 minutes.
