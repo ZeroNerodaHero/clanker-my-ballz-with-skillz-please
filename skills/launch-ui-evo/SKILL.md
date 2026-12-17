@@ -61,6 +61,9 @@ The page reaches this chat only through the queue. After every reply, keep a wai
 - **Start the next waiter before you spawn a swarm**, in the same message as the Agent calls, so messages
   he sends during a round queue up (the page shows "chat is on it") and wake you after.
 - Never run two waiters. Never use `sleep` or polling loops.
+- **One topic per chat:** a chat working one topic listens with `wait --topic <slug>`, so it never takes another
+  chat's messages. A bare `wait` takes everything, including `new-topic` messages from the page's New topic form:
+  that is the chat that started with a bare `/launch-ui-evo`.
 
 A message is `{id, topic, kind, text, picks:[{id, note}], refs:[…], count, mode, liked:[…], killed:[ids]}`.
 
@@ -79,7 +82,7 @@ A message is `{id, topic, kind, text, picks:[{id, note}], refs:[…], count, mod
 | `chat` | Look at its `refs` first (designs, rounds, screenshots). Answer in the page: `node $EVO say <topic> "<reply>"`. If it asks for designs ("4 more like 13g but taller"), treat it as an evolve. If it changes the ask ("it's for phone"), update the brief (`node $EVO brief <topic> --brief-file F`) or put it in the next round's `--note`. |
 | `retry` | `node $EVO rerun <topic> <id>`, then spawn one agent on that variant's `BRIEF.md` (same model). |
 | `ship` | §5. |
-| `new-topic` | The topic exists; its brief is Billy's words. Tighten it per §2 if needed, then start round 1. |
+| `new-topic` | Billy made it on the page: maybe only a title, his words, and **screenshots** (`refs` with `path`, already saved as the topic's `ref-N.png`, so every agent brief lists them). He does not hand over code: "I drag an image and you figure out where it is". Read each picture, find that screen in the code (grep the visible words, labels and tooltips in Axiom-Frontend; note `file:line` and the frame size), then write the full brief (§2) with `node $EVO brief <topic> --brief-file F` and start round 1. If the picture cannot be placed, say so in the page chat and ask, rather than guess. |
 
 ## 4. A round
 

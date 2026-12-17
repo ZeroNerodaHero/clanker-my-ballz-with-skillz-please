@@ -70,6 +70,9 @@ button { cursor: pointer; }
 .newbtn:hover { color: var(--t1); border-color: var(--t3); }
 .newform { margin: 8px; display: none; flex-direction: column; gap: 6px; }
 .newform.on { display: flex; }
+.shots { border: 1px dashed var(--line2); border-radius: 8px; padding: 8px; color: var(--t3); font-size: 12px; text-align: center; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 54px; align-items: center; }
+.shots.drop { border-color: var(--blue); color: var(--blue); background: #0b0e1c; }
+.shots img { height: 48px; max-width: 90px; object-fit: cover; border-radius: 5px; border: 1px solid var(--line2); }
 .field { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; outline: none; width: 100%; }
 .field:focus { border-color: var(--line2); }
 textarea.field { resize: none; min-height: 60px; }
@@ -189,8 +192,9 @@ textarea.field { resize: none; min-height: 60px; }
     <div class="topics" id="topics"></div>
     <button class="newbtn" id="newbtn">+ New topic</button>
     <form class="newform" id="newform">
-      <input class="field" name="title" placeholder="What are we designing?" required>
-      <textarea class="field" name="brief" placeholder="The ask: what it is, where it sits, what must stay"></textarea>
+      <input class="field" name="title" placeholder="What are we designing?">
+      <textarea class="field" name="brief" placeholder="The ask in your words (paste a screenshot here too)"></textarea>
+      <div class="shots" id="shots">Drop or paste screenshots — the chat finds the screen in the code</div>
       <button class="btn primary">Create</button>
     </form>
   </aside>
@@ -273,9 +277,25 @@ function renderListen() {
 }
 
 $('#newbtn').onclick = () => { $('#newform').classList.toggle('on'); $('#newform [name=title]').focus(); };
+// New topic: words and/or screenshots. The pictures become the topic's ref-N files (every agent brief lists them)
+// and the chat gets a new-topic message with them, so it can find that screen in the code and write the brief.
+let shots = [];
+function renderShots() { $('#shots').innerHTML = shots.length ? shots.map((f) => `<img src="${URL.createObjectURL(f)}" alt="">`).join('') + '<span>+ more</span>'
+  : 'Drop or paste screenshots — the chat finds the screen in the code'; }
+const addShots = (files) => { const imgs = [...files].filter((f) => f.type.startsWith('image/')); if (imgs.length) { shots.push(...imgs); renderShots(); } return imgs.length; };
+$('#newform').addEventListener('paste', (e) => { if (addShots(e.clipboardData?.files || [])) e.preventDefault(); });
+for (const ev of ['dragenter', 'dragover']) $('#newform').addEventListener(ev, (e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); $('#shots').classList.add('drop'); } });
+$('#newform').addEventListener('dragleave', (e) => { if (!$('#newform').contains(e.relatedTarget)) $('#shots').classList.remove('drop'); });
+$('#newform').addEventListener('drop', (e) => { $('#shots').classList.remove('drop'); if (e.dataTransfer.files.length) { e.preventDefault(); addShots(e.dataTransfer.files); } });
 $('#newform').onsubmit = async (e) => { e.preventDefault(); const f = new FormData(e.target);
-  const t = await api('/api/topics', { title: f.get('title'), brief: f.get('brief'), fromPage: true });
-  e.target.reset(); e.target.classList.remove('on'); location.hash = `#/t/${t.slug}`; toast('Topic created — the chat will start round 1'); };
+  const title = (f.get('title') || '').trim() || (shots.length ? 'From a screenshot' : ''); if (!title) return toast('Give it a name or a screenshot');
+  const t = await api('/api/topics', { title, brief: f.get('brief') });
+  const refs = [];
+  for (const file of shots) { const r = await fetch(`/api/topics/${t.slug}/upload?ref=1`, { method: 'POST', headers: { 'content-type': file.type }, body: file });
+    if (r.ok) { const j = await r.json(); refs.push({ image: j.url, path: j.path }); } }
+  await api(`/api/topics/${t.slug}/inbox`, { kind: 'new-topic', text: f.get('brief') || '', refs });
+  e.target.reset(); shots = []; renderShots(); e.target.classList.remove('on'); location.hash = `#/t/${t.slug}`;
+  toast(state.agentWaiting ? 'Created — the chat is finding it in the code' : 'Created — it starts when a chat is listening'); };
 
 function render(full) {
   $('#title').textContent = topic.title; $('#brief').textContent = topic.brief || '';

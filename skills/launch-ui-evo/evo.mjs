@@ -6,7 +6,7 @@
 //   node evo.mjs serve                      run the server in the foreground
 //   node evo.mjs new --title T (--brief S | --brief-file F) [--count 16] [--models opus,sonnet,fable] [--effort high]
 //   node evo.mjs open [topic]               open the page in Google Chrome
-//   node evo.mjs wait                       block until the page sends something; print it as JSON and exit
+//   node evo.mjs wait [--topic T]            block until the page sends something (for T only); print it as JSON and exit
 //   node evo.mjs round <topic> [--parents a,b] [--count n] [--blend m] [--note S] [--directions F] [--queue id]
 //   node evo.mjs done <topic> <id> --title T --summary S [--size 480x640]
 //   node evo.mjs fail <topic> <id> --error S
@@ -180,7 +180,7 @@ networking, real APIs).
   so they do not collide.
 
 ## Be fast
-Aim to finish in **4 minutes**; at 8 minutes the page drops you. One look at your own render is enough:
+Aim to finish in **${Math.max(4, Math.round((t.settings.timeoutMin || 8) * 0.55))} minutes**; at ${t.settings.timeoutMin || 8} minutes the page drops you. One look at your own render is enough:
 \`${CLI()} shot ${t.slug} ${v.id} /tmp/evo-${t.slug}-${v.id}.png --size WxH\` then Read the PNG.
 Fix only what is broken.
 
@@ -203,8 +203,9 @@ function markQueue(id, status) { const q = queueAll(); const it = q.find((x) => 
 const clients = new Set();
 function emit(slug) { for (const res of clients) res.write(`data: ${JSON.stringify({ topic: slug })}\n\n`); }
 let agentSeen = 0; let waiters = [];
-function wakeWaiters() { const w = waiters; waiters = []; for (const f of w) f(); }
-function takeNext() { const q = queueAll(); const it = q.find((x) => x.status === 'new'); if (!it) return null; it.status = 'taken'; it.takenAt = now(); writeJson(queueFile, q); emit(it.topic); return it; }
+function wakeWaiters() { for (const f of [...waiters]) f(); } // each waiter removes itself once it answers
+// A waiter with a topic only takes that topic's messages, so two chats can work two topics on one server.
+function takeNext(topic) { const q = queueAll(); const it = q.find((x) => x.status === 'new' && (!topic || x.topic === topic)); if (!it) return null; it.status = 'taken'; it.takenAt = now(); writeJson(queueFile, q); emit(it.topic); return it; }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff',
@@ -243,9 +244,12 @@ async function handle(req, res) {
     const ext = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif' }[req.headers['content-type']] || '.png';
     const chunks = []; let size = 0;
     for await (const c of req) { size += c.length; if (size > 25e6) return json(res, 413, { error: 'too big' }); chunks.push(c); }
-    const name = `${now().replace(/[:.]/g, '-')}${ext}`; const dir = path.join(topicsDir, t.slug, 'uploads'); fs.mkdirSync(dir, { recursive: true });
+    const asRef = u.searchParams.get('ref') === '1'; const root = path.join(topicsDir, t.slug);
+    let name = `${now().replace(/[:.]/g, '-')}${ext}`;
+    if (asRef) { let k = 1; while (fs.readdirSync(root).some((f) => f.startsWith(`ref-${k}.`))) k++; name = `ref-${k}${ext}`; }
+    const dir = asRef ? root : path.join(root, 'uploads'); fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, name), Buffer.concat(chunks));
-    return json(res, 200, { path: path.join(dir, name), url: `/ref/${t.slug}/uploads/${name}` });
+    return json(res, 200, { path: path.join(dir, name), url: `/ref/${t.slug}/${asRef ? '' : 'uploads/'}${name}` });
   }
   if (p === '/api/topics' && m === 'POST') { const b = await body(req); if (!b.title) return json(res, 400, { error: 'title' }); const t = newTopic(b);
     if (b.fromPage) pushQueue({ topic: t.slug, kind: 'new-topic', text: b.brief || '' }); return json(res, 200, t); }
@@ -269,8 +273,8 @@ async function handle(req, res) {
     if (r[2] === 'status') { t.status = b.text || ''; saveTopic(t); return json(res, 200, {}); }
     if (r[2] === 'say') { t.chat.push({ from: 'agent', text: b.text, at: now() }); saveTopic(t); return json(res, 200, {}); }
     // From the page: the chat box, Evolve and Ship all land in the chat log and in the queue the T3 chat waits on.
-    const kind = ['chat', 'evolve', 'ship', 'retry'].includes(b.kind) ? b.kind : 'chat';
-    const refs = (b.refs || []).filter((r) => (r.id && t.variants[r.id]) || (r.round && t.rounds[r.round - 1]) || (r.path && r.path.startsWith(path.join(topicsDir, t.slug, 'uploads') + path.sep)));
+    const kind = ['chat', 'evolve', 'ship', 'retry', 'new-topic'].includes(b.kind) ? b.kind : 'chat';
+    const refs = (b.refs || []).filter((r) => (r.id && t.variants[r.id]) || (r.round && t.rounds[r.round - 1]) || (r.path && r.path.startsWith(path.join(topicsDir, t.slug) + path.sep)));
     const it = pushQueue({ topic: t.slug, kind, text: b.text || '', picks: b.picks || [], refs, count: b.count, mode: b.mode, blend: b.blend });
     t.chat.push({ from: 'billy', kind, text: b.text || '', picks: b.picks || [], refs, count: b.count, mode: b.mode, blend: b.blend, at: now(), queue: it.id });
     saveTopic(t); return json(res, 200, it);
@@ -278,9 +282,12 @@ async function handle(req, res) {
   if (p === '/api/next') {
     agentSeen = Date.now();
     const timeout = Math.min(Number(u.searchParams.get('timeout') || 50), 120) * 1000;
-    let it = takeNext(); if (it) return json(res, 200, it);
-    const done = () => { clearTimeout(timer); waiters = waiters.filter((w) => w !== done); agentSeen = Date.now(); it = takeNext(); json(res, it ? 200 : 204, it || {}); };
-    const timer = setTimeout(done, timeout); waiters.push(done); emitAll(); req.on('close', () => { clearTimeout(timer); waiters = waiters.filter((w) => w !== done); emitAll(); });
+    const only = u.searchParams.get('topic') || '';
+    let it = takeNext(only); if (it) return json(res, 200, it);
+    const done = () => { it = takeNext(only); if (!it && !fired) return; clearTimeout(timer); waiters = waiters.filter((w) => w !== done); agentSeen = Date.now(); json(res, it ? 200 : 204, it || {}); };
+    let fired = false;
+    const timer = setTimeout(() => { fired = true; done(); }, timeout);
+    waiters.push(done); emitAll(); req.on('close', () => { clearTimeout(timer); waiters = waiters.filter((w) => w !== done); emitAll(); });
     return;
   }
   if ((r = p.match(/^\/api\/queue\/([^/]+)$/)) && m === 'POST') { const b = await body(req); const it = markQueue(r[1], b.status || 'handled'); if (it) emit(it.topic); return json(res, it ? 200 : 404, it || {}); }
@@ -345,7 +352,8 @@ async function main() {
     case 'wait': {
       await start(console.error);
       // Long-polls until the page sends something; each poll also tells the page a chat is listening.
-      for (;;) { const it = await api('/api/next?timeout=50').catch(() => null); if (it && it.id) { const t = await api(`/api/topics/${it.topic}`); return say({ ...it, topicTitle: t.title, killed: Object.values(t.variants).filter((v) => v.dead).map((v) => v.id), liked: Object.values(t.variants).filter((v) => v.liked).map((v) => ({ id: v.id, note: v.note, title: v.title })) }); } if (!it && !(await up())) await new Promise((r) => setTimeout(r, 1000)); }
+      const only = f.topic ? `&topic=${encodeURIComponent(f.topic)}` : '';
+      for (;;) { const it = await api(`/api/next?timeout=50${only}`).catch(() => null); if (it && it.id) { const t = await api(`/api/topics/${it.topic}`); return say({ ...it, topicTitle: t.title, killed: Object.values(t.variants).filter((v) => v.dead).map((v) => v.id), liked: Object.values(t.variants).filter((v) => v.liked).map((v) => ({ id: v.id, note: v.note, title: v.title })) }); } if (!it && !(await up())) await new Promise((r) => setTimeout(r, 1000)); }
     }
     case 'round': {
       const directions = f.directions ? JSON.parse(fs.readFileSync(f.directions, 'utf8')) : [];
