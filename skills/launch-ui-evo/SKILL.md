@@ -75,7 +75,7 @@ A message is `{id, topic, kind, text, picks:[{id, note}], refs:[…], count, mod
 
 | kind | do |
 | --- | --- |
-| `evolve` | §4 with `--parents` = `picks` ids (none = a fresh seed round), `--count` = `count`, `--mode` = `mode`, `--note` = `text`. Each pick's `note` is already in every child's brief. |
+| `evolve` | §4 with `--parents` = `picks` ids (none = a fresh seed round), `--count` = `count`, `--blend` = `blend`, `--note` = `text`. Each pick's `note` is already in every child's brief. |
 | `chat` | Look at its `refs` first (designs, rounds, screenshots). Answer in the page: `node $EVO say <topic> "<reply>"`. If it asks for designs ("4 more like 13g but taller"), treat it as an evolve. If it changes the ask ("it's for phone"), update the brief (`node $EVO brief <topic> --brief-file F`) or put it in the next round's `--note`. |
 | `retry` | `node $EVO rerun <topic> <id>`, then spawn one agent on that variant's `BRIEF.md` (same model). |
 | `ship` | §5. |
@@ -88,12 +88,14 @@ A message is `{id, topic, kind, text, picks:[{id, note}], refs:[…], count, mod
    - **Seed round:** spread across structure (inline, drop-down, sheet, popover, in-place flip, tabs, stepper),
      density (compact vs. big touch targets), how you pick (click, type, keys, drag) and visual idea (tiles, list,
      chips, dial). Never 16 shades of one idea.
-   - **Evolve round:** split mode gives each pick `count / picks` children (in pick order, round-robin). Every child
-     keeps what Billy liked and acts on his notes, and the children differ in one named aspect each: size, layout of
-     the open state, how search works, the motion, the closed state. Blend mode: every child combines all the picks,
-     each in a different proportion or arrangement.
+   - **Evolve round:** one round mixes two kinds of child (Billy, 2026-12-17: "of 8, 4 single and 4 multi").
+     The first `count - blend` are **single**: each grows from one pick, round-robin in pick order (13 → 13a). The
+     last `blend` are **mixed**: each grows from all the picks at once (1×13-a). Write the directions file in that
+     order. Every child keeps what Billy picked and acts on his notes, and the children differ in one named aspect
+     each: size, layout of the open state, how search works, the motion, the closed state. Each mixed child combines
+     the picks in a different proportion or arrangement.
 2. `node $EVO status <topic> "Round <N>: <count> agents designing…"`, then
-   `node $EVO round <topic> [--parents a,b] [--mode split|blend] [--count n] [--note "<his words>"] --directions <file> [--queue <msg id>]`
+   `node $EVO round <topic> [--parents a,b] [--count n] [--blend m] [--note "<his words>"] --directions <file> [--queue <msg id>]`
    → `[{id, model, effort, brief}]`. Every card is now on the page as "working".
 3. **One message:** the next waiter (§3) plus **one Agent call per variant, all in that same message**, so they
    run at the same time:

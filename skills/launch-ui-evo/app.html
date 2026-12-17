@@ -96,7 +96,7 @@ textarea.field { resize: none; min-height: 60px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .card { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; transition: border-color .15s, opacity .15s; }
 .card:hover { border-color: var(--line2); }
-.card.liked { border-color: var(--pink); box-shadow: 0 0 0 1px var(--pink); }
+.card.liked { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
 .card.dim { opacity: .35; }
 .card.hl { border-color: var(--blue); }
 .ctop { display: flex; align-items: center; gap: 6px; padding: 8px 10px; }
@@ -115,7 +115,7 @@ textarea.field { resize: none; min-height: 60px; }
 .csum { color: var(--t3); font-size: 12px; }
 .crow { display: flex; gap: 6px; align-items: center; }
 .heart { background: none; border: 1px solid var(--line2); border-radius: 8px; padding: 4px 8px; color: var(--t3); }
-.heart.on { color: var(--pink); border-color: var(--pink); }
+.heart.on { color: #fff; background: var(--blue); border-color: var(--blue); }
 .note { font-size: 12px; min-height: 30px; padding: 5px 8px; }
 .kids { font-size: 11px; color: var(--t3); }
 .empty { color: var(--t3); padding: 60px 0; text-align: center; }
@@ -132,7 +132,7 @@ textarea.field { resize: none; min-height: 60px; }
 .statusline:empty { display: none; }
 .evolve { border-top: 1px solid var(--line); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { font-size: 12px; padding: 3px 8px; border-radius: 99px; border: 1px solid var(--pink); color: var(--pink); background: none; }
+.chip { font-size: 12px; padding: 3px 9px; border-radius: 7px; border: 1px solid #34407e; color: var(--t1); background: #1d2550; }
 .chip.none { border-color: var(--line2); color: var(--t3); }
 .erow { display: flex; gap: 8px; align-items: center; justify-content: space-between; color: var(--t3); font-size: 12px; }
 .erow label { display: inline-flex; gap: 8px; align-items: center; }
@@ -171,7 +171,7 @@ textarea.field { resize: none; min-height: 60px; }
 .mfoot .field { width: 100%; padding: 6px 8px; }
 .mfoot .acts .grow { flex: 1; }
 .mbtn { display: inline-flex; align-items: center; gap: 4px; background: var(--bg3); border: 1px solid var(--line); border-radius: 7px; padding: 4px 8px; color: var(--t2); font-size: 12px; white-space: nowrap; }
-.mbtn:hover { border-color: var(--line2); color: var(--t1); } .mbtn.like.on { color: var(--pink); border-color: var(--pink); } .mbtn.kill.on { color: var(--red); border-color: #5c2424; }
+.mbtn:hover { border-color: var(--line2); color: var(--t1); } .mbtn.like.on { color: #fff; background: var(--blue); border-color: var(--blue); } .mbtn.kill.on { color: var(--red); border-color: #5c2424; }
 .mbtn.ship { background: var(--blue); border-color: var(--blue); color: #fff; }
 .mclose { position: fixed; top: 10px; right: 14px; z-index: 22; font-size: 18px; }
 .mcol.dead .frame { filter: grayscale(1); opacity: .5; }
@@ -215,9 +215,8 @@ textarea.field { resize: none; min-height: 60px; }
     <div class="evolve">
       <div class="chips" id="chips"></div>
       <div class="erow">
-        <label>Children <span class="stepper"><button type="button" data-step="-1">−</button><input id="e-count" inputmode="numeric"><button type="button" data-step="1">+</button></span></label>
-        <span class="seg" id="e-mode" title="Split: each liked design gets its own children. Blend: every child mixes all of them.">
-          <button type="button" data-v="split" class="on">Split</button><button type="button" data-v="blend">Blend</button></span>
+        <label title="Each grows from one pick, shared out over the picks">Single <span class="stepper" data-for="single"><button type="button" data-step="-1">−</button><input id="e-single" inputmode="numeric"><button type="button" data-step="1">+</button></span></label>
+        <label title="Each grows from all the picks at once (needs 2 or more)">Mixed <span class="stepper" data-for="mixed"><button type="button" data-step="-1">−</button><input id="e-mixed" inputmode="numeric"><button type="button" data-step="1">+</button></span></label>
       </div>
       <textarea class="field" id="e-note" placeholder="What should change in the next round?"></textarea>
       <button class="btn primary" id="evolve"><i class="ri-git-branch-line"></i> Evolve</button>
@@ -282,7 +281,6 @@ function render(full) {
   $('#title').textContent = topic.title; $('#brief').textContent = topic.brief || '';
   $('#agentsbtn').hidden = false; renderAgentsBtn();
   if ($('#agentspop').classList.contains('on')) renderAgentsPop();
-  if (document.activeElement !== $('#e-count') && !$('#e-count').value) $('#e-count').placeholder = topic.settings.count;
   renderRounds(full); renderChat(); renderChips();
   if (modalIds.length) openModal(); renderTray();
 }
@@ -361,10 +359,27 @@ document.addEventListener('load', (e) => { if (e.target.tagName !== 'IFRAME') re
     d.addEventListener('keydown', (k) => { if (k.key === 'Escape' && modalIds.length) closeModal(); }); } } catch {} }, true);
 
 // ---- evolve controls ----
-$('.stepper [data-step="-1"]').onclick = () => { $('#e-count').value = Math.max(1, (+$('#e-count').value || topic.settings.count) - 1); };
-$('.stepper [data-step="1"]').onclick = () => { $('#e-count').value = Math.min(32, (+$('#e-count').value || topic.settings.count) + 1); };
-$('#e-mode').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; $('#e-mode').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); };
-const evolveMode = () => $('#e-mode .on').dataset.v;
+// Single and Mixed children are counted separately; until Billy touches them they follow the swarm size
+// (all single for one pick, half and half for two or more).
+let split = null; // {single, mixed} once edited
+function evolveSplit() {
+  const n = liked().length, total = topic.settings.count;
+  if (split) return { single: split.single, mixed: n > 1 ? split.mixed : 0 };
+  return n > 1 ? { single: Math.ceil(total / 2), mixed: Math.floor(total / 2) } : { single: total, mixed: 0 };
+}
+function renderSplit() {
+  const sp = evolveSplit(), many = liked().length > 1;
+  for (const k of ['single', 'mixed']) { const i = $(`#e-${k}`); if (document.activeElement !== i) i.value = sp[k]; }
+  $('[data-for="mixed"]').style.opacity = many ? 1 : .35; $('#e-mixed').disabled = !many;
+  $('[data-for="mixed"]').title = many ? '' : 'Pick 2 or more designs to mix them';
+}
+document.querySelectorAll('.evolve .stepper').forEach((st) => {
+  const k = st.dataset.for;
+  const set = (v) => { const sp = evolveSplit(); split = { ...sp, [k]: Math.max(0, Math.min(32, v)) }; if (split.single + split.mixed < 1) split[k] = 1; renderSplit(); renderChips(); };
+  st.querySelector('[data-step="-1"]').onclick = () => set(evolveSplit()[k] - 1);
+  st.querySelector('[data-step="1"]').onclick = () => { if (k === 'mixed' && liked().length < 2) return toast('Pick 2 or more designs to mix them'); set(evolveSplit()[k] + 1); };
+  st.querySelector('input').onchange = (e) => set(+e.target.value || 0);
+});
 
 // Cards are kept by id so iframes do not reload on every update.
 const cardEls = new Map();
@@ -377,7 +392,7 @@ function renderRounds(full) {
     let sec = host.querySelector(`.round[data-n="${r.n}"]`);
     if (!sec) { sec = document.createElement('section'); sec.className = 'round'; sec.dataset.n = r.n; sec.innerHTML = `<h2 draggable="true" title="Drag into the chat"></h2><div class="cards"></div>`; host.appendChild(sec);
       const n = r.n; $('h2', sec).ondragstart = (e) => dragRef(e, { round: n }); }
-    const from = r.parents.length ? ` · ${r.mode === 'blend' ? 'blend of' : 'from'} <b>${r.parents.map(esc).join(', ')}</b>` : '';
+    const from = r.parents.length ? ` · from <b>${r.parents.map(esc).join(', ')}</b>${r.mixed ? ` · ${r.singles} single, ${r.mixed} mixed` : ''}` : '';
     const done = r.ids.filter((id) => topic.variants[id].status === 'done').length;
     const dead = r.ids.filter((id) => topic.variants[id].dead).length;
     $('h2', sec).innerHTML = `Round <b>${r.n}</b>${from} · ${done}/${r.ids.length} done${dead ? ` · ${dead} killed` : ''}${r.note ? ` · <q>${esc(r.note)}</q>` : ''}`;
@@ -393,7 +408,7 @@ function makeCard(id) {
       <button class="icon killb" title="Kill: grey it out and sink it"><i class="ri-skull-2-line"></i></button></div>
     <div class="thumb" draggable="true"></div>
     <div class="cbody"><div class="ctitle"></div><div class="csum"></div>
-      <div class="crow"><button class="heart" title="Like (pick for the next round)"><i class="ri-heart-line"></i></button>
+      <div class="crow"><button class="heart" title="Pick it for the next round"><i class="ri-check-line"></i></button>
       <textarea class="field note" rows="1" placeholder="Note on this one…"></textarea></div><div class="kids"></div></div>`;
   $('.heart', el).onclick = () => like(id, !topic.variants[id].liked);
   const note = $('.note', el);
@@ -414,7 +429,7 @@ function updateCard(el, v) {
   $('.killb', el).innerHTML = v.dead ? '<i class="ri-arrow-go-back-line"></i>' : '<i class="ri-skull-2-line"></i>';
   $('.killb', el).title = v.dead ? 'Revive' : 'Kill: grey it out and sink it';
   $('.cmpb', el).classList.toggle('on', cmp.includes(v.id));
-  $('.heart', el).classList.toggle('on', !!v.liked); $('.heart i', el).className = v.liked ? 'ri-heart-fill' : 'ri-heart-line';
+  $('.heart', el).classList.toggle('on', !!v.liked); $('.heart', el).title = v.liked ? 'Picked — click to unpick' : 'Pick it for the next round';
   $('.ctitle', el).textContent = v.title || (v.status === 'running' ? '' : v.status === 'done' ? '(untitled)' : '');
   $('.csum', el).textContent = v.status === 'failed' || v.status === 'timeout' ? (v.error || 'The agent did not finish.') : (v.summary || v.direction || '');
   const note = $('.note', el); if (document.activeElement !== note) note.value = v.note || '';
@@ -492,9 +507,10 @@ chatEl.addEventListener('drop', (e) => { const raw = e.dataTransfer.getData('app
 function liked() { return topic ? Object.values(topic.variants).filter((v) => v.liked) : []; }
 function renderChips() {
   const l = liked();
-  $('#chips').innerHTML = l.length ? l.map((v) => `<button class="chip" data-id="${esc(v.id)}" title="${esc(v.note || 'no note')}">♥ ${esc(v.id)}${v.note ? ' ✎' : ''}</button>`).join('')
-    : `<span class="chip none">${topic.rounds.length ? 'Like designs to grow from them' : 'Evolve with nothing liked = a fresh round'}</span>`;
-  $('#evolve').innerHTML = `<i class="ri-git-branch-line"></i> ${l.length ? `Evolve from ${l.map((v) => v.id).join(', ')}` : topic.rounds.length ? 'New fresh round' : 'Start round 1'}`;
+  $('#chips').innerHTML = l.length ? l.map((v) => `<button class="chip" data-id="${esc(v.id)}" title="${esc(v.note || 'no note')}">${esc(v.id)}${v.note ? ' ✎' : ''}</button>`).join('')
+    : `<span class="chip none">${topic.rounds.length ? 'Pick designs to grow from them' : 'Evolve with nothing picked = a fresh round'}</span>`;
+  renderSplit(); const sp = evolveSplit();
+  $('#evolve').innerHTML = `<i class="ri-git-branch-line"></i> ${l.length ? `Evolve ${sp.single + sp.mixed} from ${l.map((v) => v.id).join(', ')}` : topic.rounds.length ? 'New fresh round' : 'Start round 1'}`;
 }
 $('#chips').onclick = (e) => { const c = e.target.closest('.chip[data-id]'); if (c) openModal(c.dataset.id); };
 
@@ -505,11 +521,11 @@ async function send(kind, text, extra = {}) {
 }
 $('#evolve').onclick = async () => {
   const picks = liked().map((v) => ({ id: v.id, note: v.note || '' }));
-  const count = +$('#e-count').value || topic.settings.count;
-  await send('evolve', $('#e-note').value.trim(), { picks, count, mode: evolveMode() });
-  // The picks are now this round's parents; clear the hearts so the next round starts clean. Notes stay on the cards.
+  const sp = picks.length ? evolveSplit() : { single: topic.settings.count, mixed: 0 };
+  await send('evolve', $('#e-note').value.trim(), { picks, count: sp.single + sp.mixed, blend: sp.mixed });
+  // The picks are now this round's parents; clear the picks so the next round starts clean. Notes stay on the cards.
   await Promise.all(picks.map((p) => api(`/api/topics/${slug}/variants/${p.id}`, { liked: false })));
-  $('#e-note').value = ''; $('#e-count').value = '';
+  $('#e-note').value = ''; split = null;
 };
 $('#compose').onsubmit = (e) => { e.preventDefault(); let t = $('#say').value.trim(); if (!t && !refs.length) return;
   if (!t) t = refs.every((r) => r.image) ? '' : refs.length > 1 || refs[0].round ? 'I want these' : 'I want this one';
@@ -520,7 +536,7 @@ function renderChat() {
   const m = $('#msgs'); const atBottom = m.scrollHeight - m.scrollTop - m.clientHeight < 40;
   const q = new Map((topic.queue || []).map((x) => [x.id, x]));
   m.innerHTML = topic.chat.map((c) => {
-    const k = c.kind && c.kind !== 'chat' ? `<div class="k">${esc(c.kind)}${c.picks?.length ? ` · ${c.picks.map((p) => esc(p.id)).join(', ')}` : ''}${c.count ? ` · ${c.count}` : ''}${c.mode && c.picks?.length > 1 ? ` · ${esc(c.mode)}` : ''}</div>` : '';
+    const k = c.kind && c.kind !== 'chat' ? `<div class="k">${esc(c.kind)}${c.picks?.length ? ` · ${c.picks.map((p) => esc(p.id)).join(', ')}` : ''}${c.count ? ` · ${c.count}${c.blend ? ` (${c.count - c.blend} single, ${c.blend} mixed)` : ''}` : ''}</div>` : '';
     const qs = c.queue && q.get(c.queue) ? ` · ${q.get(c.queue).status === 'new' ? 'waiting for the chat' : 'chat is on it'}` : '';
     const rf = (c.refs || []).map((r) => `<span class="ref" data-goto='${esc(JSON.stringify(r))}'>${refHtml(r)}</span>`).join('');
     return `<div class="msg ${c.from}">${k}${rf ? `<div>${rf}</div>` : ''}${esc(c.text)}<small>${ago(c.at)} ago${qs}</small></div>`;
@@ -559,7 +575,7 @@ function openModal(ids) {
     const foot = col.querySelector('.mfoot'); const noteEl = foot.querySelector('input');
     if (noteEl && document.activeElement === noteEl) continue; // do not clobber what is being typed
     foot.innerHTML = `<div class="csum">${esc(v.summary || v.direction || '')}</div>
-      <div class="acts"><button class="mbtn like ${v.liked ? 'on' : ''}" data-like="${esc(v.id)}"><i class="${v.liked ? 'ri-heart-fill' : 'ri-heart-line'}"></i> ${v.liked ? 'Liked' : 'Like'}</button>
+      <div class="acts"><button class="mbtn like ${v.liked ? 'on' : ''}" data-like="${esc(v.id)}"><i class="ri-check-line"></i> ${v.liked ? 'Picked' : 'Pick'}</button>
       <button class="mbtn kill ${v.dead ? 'on' : ''}" data-kill="${esc(v.id)}"><i class="${v.dead ? 'ri-arrow-go-back-line' : 'ri-skull-2-line'}"></i> ${v.dead ? 'Revive' : 'Kill'}</button>
       <span class="grow"></span>
       <button class="mbtn" data-more="${esc(v.id)}" title="Ask the chat for a round grown from this one">More like this</button>

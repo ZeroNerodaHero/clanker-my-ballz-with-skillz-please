@@ -7,7 +7,7 @@
 //   node evo.mjs new --title T (--brief S | --brief-file F) [--count 16] [--models opus,sonnet,fable] [--effort high]
 //   node evo.mjs open [topic]               open the page in Google Chrome
 //   node evo.mjs wait                       block until the page sends something; print it as JSON and exit
-//   node evo.mjs round <topic> [--parents a,b] [--mode split|blend] [--count n] [--note S] [--directions F] [--queue id]
+//   node evo.mjs round <topic> [--parents a,b] [--count n] [--blend m] [--note S] [--directions F] [--queue id]
 //   node evo.mjs done <topic> <id> --title T --summary S [--size 480x640]
 //   node evo.mjs fail <topic> <id> --error S
 //   node evo.mjs rerun <topic> <id>         put a failed or timed-out card back to working (same brief)
@@ -91,16 +91,25 @@ function childLabel(t, parentId) {
   return endsWithLetter(parentId) ? `${parentId}${k}` : `${parentId}${letters(k - 1)}`;
 }
 
-function createRound(t, { parents = [], mode = 'split', count, note = '', directions = [], queue }) {
+// A round can mix both kinds of child: `count - blend` single-parent children (round-robin over the picks) and
+// `blend` mixed children that each inherit from every pick. mode 'blend' = all mixed (kept for old callers).
+function mixLabel(t, parents, n, i) {
+  if (parents.length > 3) return `r${n}-${i + 1}`;
+  const key = parents.join('×'); t.mixed = t.mixed || {}; const k = (t.mixed[key] = (t.mixed[key] || 0) + 1);
+  return `${key}-${letters(k - 1)}`; // 1×13-a: a child of both 1 and 13
+}
+function createRound(t, { parents = [], mode = 'split', count, blend, note = '', directions = [], queue }) {
   parents = parents.filter((p) => t.variants[p]);
   count = Number(count || t.settings.count);
+  const mixed = parents.length > 1 ? (mode === 'blend' ? count : Math.max(0, Math.min(count, Number(blend) || 0))) : 0;
   const n = t.rounds.length + 1;
-  const round = { n, createdAt: now(), parents, mode: parents.length ? mode : 'seed', note, count, ids: [] };
+  const round = { n, createdAt: now(), parents, mode: !parents.length ? 'seed' : mixed === count ? 'blend' : mixed ? 'mixed' : 'split',
+    singles: count - mixed, mixed, note, count, ids: [] };
   const models = t.settings.models.length ? t.settings.models : DEFAULTS.models;
   for (let i = 0; i < count; i++) {
     let id, ps;
     if (!parents.length) { id = String(Object.keys(t.variants).length + 1); ps = []; }
-    else if (mode === 'blend' && parents.length > 1) { id = `r${n}-${i + 1}`; ps = parents; }
+    else if (i >= count - mixed) { id = mixLabel(t, parents, n, i); ps = parents; }
     else { const p = parents[i % parents.length]; id = childLabel(t, p); ps = [p]; }
     const model = models[i % models.length];
     const v = { id, round: n, parents: ps, model, effort: (t.settings.efforts || {})[model] || t.settings.effort,
@@ -262,8 +271,8 @@ async function handle(req, res) {
     // From the page: the chat box, Evolve and Ship all land in the chat log and in the queue the T3 chat waits on.
     const kind = ['chat', 'evolve', 'ship', 'retry'].includes(b.kind) ? b.kind : 'chat';
     const refs = (b.refs || []).filter((r) => (r.id && t.variants[r.id]) || (r.round && t.rounds[r.round - 1]) || (r.path && r.path.startsWith(path.join(topicsDir, t.slug, 'uploads') + path.sep)));
-    const it = pushQueue({ topic: t.slug, kind, text: b.text || '', picks: b.picks || [], refs, count: b.count, mode: b.mode });
-    t.chat.push({ from: 'billy', kind, text: b.text || '', picks: b.picks || [], refs, count: b.count, mode: b.mode, at: now(), queue: it.id });
+    const it = pushQueue({ topic: t.slug, kind, text: b.text || '', picks: b.picks || [], refs, count: b.count, mode: b.mode, blend: b.blend });
+    t.chat.push({ from: 'billy', kind, text: b.text || '', picks: b.picks || [], refs, count: b.count, mode: b.mode, blend: b.blend, at: now(), queue: it.id });
     saveTopic(t); return json(res, 200, it);
   }
   if (p === '/api/next') {
@@ -340,7 +349,7 @@ async function main() {
     }
     case 'round': {
       const directions = f.directions ? JSON.parse(fs.readFileSync(f.directions, 'utf8')) : [];
-      return say(await api(`/api/topics/${f._[0]}/rounds`, { body: { parents: f.parents ? String(f.parents).split(',').map((s) => s.trim()) : [], mode: f.mode, count: f.count, note: f.note === true ? '' : f.note, directions, queue: f.queue } }));
+      return say(await api(`/api/topics/${f._[0]}/rounds`, { body: { parents: f.parents ? String(f.parents).split(',').map((s) => s.trim()) : [], mode: f.mode, count: f.count, blend: f.blend, note: f.note === true ? '' : f.note, directions, queue: f.queue } }));
     }
     case 'done': return say(await api(`/api/topics/${f._[0]}/variants/${f._[1]}`, { body: { status: 'done', title: f.title || '', summary: f.summary || '', ...(f.size ? { size: f.size } : {}) } }) && 'card is on the page');
     case 'rerun': return say(await api(`/api/topics/${f._[0]}/variants/${f._[1]}`, { body: { status: 'running' } }) && `rerun ${f._[1]}: brief ${path.join(variantDir(f._[0], f._[1]), 'BRIEF.md')}`);
@@ -357,7 +366,7 @@ async function main() {
     case 'show': {
       const t = await api(`/api/topics/${f._[0]}`);
       const lines = [`${t.title}  (${t.slug})  settings ${JSON.stringify(t.settings)}`];
-      for (const r of t.rounds) { lines.push(`round ${r.n} ${r.mode}${r.parents.length ? ` from ${r.parents.join(', ')}` : ''}${r.note ? ` — "${r.note}"` : ''}`);
+      for (const r of t.rounds) { lines.push(`round ${r.n} ${r.mode}${r.mixed ? ` (${r.singles} single, ${r.mixed} mixed)` : ''}${r.parents.length ? ` from ${r.parents.join(', ')}` : ''}${r.note ? ` — "${r.note}"` : ''}`);
         for (const id of r.ids) { const v = t.variants[id]; lines.push(`  ${v.dead ? '✕' : v.liked ? '♥' : ' '} ${id.padEnd(8)} ${v.status.padEnd(8)} ${v.model.padEnd(6)} ${v.title}${v.note ? `  ← "${v.note}"` : ''}`); } }
       if (t.queue.length) lines.push(`unhandled page messages: ${t.queue.map((q) => `${q.id} ${q.kind} ${q.status}`).join(', ')}`);
       return say(lines.join('\n'));
