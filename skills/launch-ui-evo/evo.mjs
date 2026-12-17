@@ -388,8 +388,11 @@ async function main() {
       const takes = [];
       for (const id of r.ids) { const v = t.variants[id]; if (v.status !== 'done' || v.dead) continue;
         takes.push({ label: `${id} · ${v.title || ''}`, note: v.model, images: [shot(t.slug, id, path.join(dir, `${id}.png`))] }); }
+      // Tiles take the designs' own shape (a 1512×900 page gets a landscape tile, a 440×640 card a tall one).
+      const sizes = takes.map((x) => String(t.variants[x.label.split(' · ')[0]].size || '1280x800').split('x').map(Number));
+      const fitHeight = Math.min(640, Math.max(...sizes.map(([w, h]) => Math.round((528 * h) / w)), 200));
       const spec = path.join(dir, 'spec.json'); const out = f.out || path.join(dir, `round-${r.n}.png`);
-      writeJson(spec, { title: `${t.title} · round ${r.n}${r.parents.length ? ` from ${r.parents.join(', ')}` : ''} · ${takes.length}/${r.ids.length} done`, cols: +(f.cols || 4), tileWidth: 560, imageHeight: +(f.height || 560), takes });
+      writeJson(spec, { title: `${t.title} · round ${r.n}${r.parents.length ? ` from ${r.parents.join(', ')}` : ''} · ${takes.length}/${r.ids.length} done`, cols: +(f.cols || 4), tileWidth: 560, imageHeight: +(f.height || fitHeight), takes });
       const res = spawnSync('python3', [SHEET, spec, out], { encoding: 'utf8', timeout: 180e3 });
       if (!fs.existsSync(out)) throw new Error(`sheet failed: ${res.stdout} ${res.stderr}`);
       return say(out);
