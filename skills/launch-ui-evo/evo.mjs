@@ -176,7 +176,7 @@ networking, real APIs).
 - Fake data should look real (token tickers, SOL amounts, wallet names), never lorem ipsum.
 - **Load showing the interesting state** (the menu open, the hover, the filled form) so the card's thumbnail shows
   the idea; Billy can still click through every state in the full view.
-- kit.css already styles \`.row .search .face .coin .field .menu\` and more: prefix your own classes (e.g. \`x-\`)
+- kit.css already styles \`.row .search .face .coin .field .menu .ghost .dim\` and more (\`.ghost\` and \`.dim\` are absolute overlays): prefix your own classes (e.g. \`x-\`)
   so they do not collide.
 
 ## Be fast
