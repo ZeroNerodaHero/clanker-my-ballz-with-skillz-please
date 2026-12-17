@@ -94,7 +94,7 @@ function childLabel(t, parentId) {
 // A round can mix both kinds of child: `count - blend` single-parent children (round-robin over the picks) and
 // `blend` mixed children that each inherit from every pick. mode 'blend' = all mixed (kept for old callers).
 function mixLabel(t, parents, n, i) {
-  if (parents.length > 3) return `r${n}-${i + 1}`;
+  if (parents.length > 3 || parents.some((p) => p.includes('×'))) return `r${n}-${i + 1}`; // keep labels short
   const key = parents.join('×'); t.mixed = t.mixed || {}; const k = (t.mixed[key] = (t.mixed[key] || 0) + 1);
   return `${key}-${letters(k - 1)}`; // 1×13-a: a child of both 1 and 13
 }
