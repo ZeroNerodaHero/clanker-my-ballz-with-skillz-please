@@ -138,16 +138,46 @@ textarea.field { resize: none; min-height: 60px; }
 .erow label { display: inline-flex; gap: 8px; align-items: center; }
 .compose { border-top: 1px solid var(--line); padding: 10px 14px; display: flex; gap: 8px; }
 .compose textarea { min-height: 40px; flex: 1; }
+.compose { flex-direction: column; } .compose .crow2 { display: flex; gap: 8px; }
+.attach { display: flex; flex-wrap: wrap; gap: 6px; } .attach:empty { display: none; }
+.ref { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 4px 2px 8px; border-radius: 7px; background: #1d2550; border: 1px solid #34407e; color: var(--t1); }
+.ref img { height: 44px; max-width: 120px; border-radius: 4px; display: block; object-fit: cover; }
+.msg .ref img { height: 90px; max-width: 220px; }
+.ref button { background: none; border: 0; color: var(--t3); padding: 0 2px; } .ref button:hover { color: var(--t1); }
+.msg .ref { padding: 2px 8px; cursor: pointer; margin: 0 4px 4px 0; }
+.chat.drop { box-shadow: inset 0 0 0 2px var(--blue); background: #0b0e1c; }
+.chat.drop .compose::before { content: 'Drop to add it to your message'; color: var(--blue); font-size: 12px; }
+.card.dead { filter: grayscale(1); opacity: .38; order: 1; } .card.dead:hover { opacity: .7; }
+.card.dead .ctitle { text-decoration: line-through; color: var(--t3); }
+.card.incmp { box-shadow: 0 0 0 2px var(--blue); }
+.ctop .icon { width: 24px; height: 24px; font-size: 14px; }
+.ctop .icon.on { color: var(--blue); }
+.ctop, .thumb { cursor: grab; } .thumb { cursor: zoom-in; }
+.round h2 { cursor: grab; display: inline-block; padding: 2px 6px; margin-left: -6px; border-radius: 6px; } .round h2:hover { background: var(--bg2); }
+.tray { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 12; display: none; align-items: center; gap: 8px;
+  background: #14151a; border: 1px solid var(--line2); border-radius: 12px; padding: 6px 6px 6px 12px; box-shadow: 0 12px 30px rgba(0,0,0,.5); }
+.tray.on { display: flex; }
 /* modal */
-.modal { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none; z-index: 20; }
+.modal { position: fixed; inset: 0; background: rgba(6,7,11,.97); display: none; z-index: 20; }
 .modal.on { display: flex; }
-.mstage { flex: 1; display: flex; gap: 16px; align-items: center; justify-content: center; padding: 24px; overflow: auto; }
+.mstage { flex: 1; display: flex; gap: 16px; align-items: stretch; justify-content: center; padding: 48px 20px 20px; overflow: auto; }
+.mcol { display: flex; flex-direction: column; gap: 10px; min-width: 0; align-items: center; }
+.mcol .frame { flex: none; }
+.mhead { display: flex; align-items: center; gap: 8px; width: 100%; } .mhead b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mhead .grow { flex: 1; }
+.mfoot { width: 100%; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.mfoot .csum { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mfoot .acts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.mfoot .field { width: 100%; padding: 6px 8px; }
+.mfoot .acts .grow { flex: 1; }
+.mbtn { display: inline-flex; align-items: center; gap: 4px; background: var(--bg3); border: 1px solid var(--line); border-radius: 7px; padding: 4px 8px; color: var(--t2); font-size: 12px; white-space: nowrap; }
+.mbtn:hover { border-color: var(--line2); color: var(--t1); } .mbtn.like.on { color: var(--pink); border-color: var(--pink); } .mbtn.kill.on { color: var(--red); border-color: #5c2424; }
+.mbtn.ship { background: var(--blue); border-color: var(--blue); color: #fff; }
+.mclose { position: fixed; top: 10px; right: 14px; z-index: 22; font-size: 18px; }
+.mcol.dead .frame { filter: grayscale(1); opacity: .5; }
 .frame { position: relative; flex: none; }
 .frame > span { position: absolute; top: -20px; left: 0; color: var(--t3); font-size: 12px; }
 .frame iframe { border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); transform-origin: 0 0; }
-.mside { width: 340px; background: var(--bg2); border-left: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
-.mside h4 { margin: 0; font-size: 18px; }
-.mside .x { align-self: flex-end; background: none; border: 0; color: var(--t3); font-size: 20px; }
 .plink { color: var(--blue); background: none; border: 0; padding: 0; }
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--bg3); border: 1px solid var(--line2); padding: 8px 14px; border-radius: 10px; display: none; z-index: 30; }
 </style>
@@ -193,8 +223,9 @@ textarea.field { resize: none; min-height: 60px; }
       <button class="btn primary" id="evolve"><i class="ri-git-branch-line"></i> Evolve</button>
     </div>
     <form class="compose" id="compose">
-      <textarea class="field" id="say" placeholder="Talk to the agent (Enter sends)"></textarea>
-      <button class="btn">Send</button>
+      <div class="attach" id="attach"></div>
+      <div class="crow2"><textarea class="field" id="say" placeholder="Talk to the agent. Drag in a design, a round or a screenshot, or paste one (Enter sends)"></textarea>
+      <button class="btn">Send</button></div>
     </form>
   </aside>
 </div>
@@ -202,9 +233,10 @@ textarea.field { resize: none; min-height: 60px; }
 <div class="resizer" id="rz-left"></div><div class="resizer" id="rz-right"></div>
 <div class="pop" id="agentspop"></div>
 <div class="modal" id="modal">
+  <button class="icon mclose" data-close title="Close (Esc)"><i class="ri-close-line"></i></button>
   <div class="mstage" id="mstage"></div>
-  <div class="mside" id="mside"></div>
 </div>
+<div class="tray" id="tray"></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -215,7 +247,7 @@ const ago = (iso) => { const s = (Date.now() - Date.parse(iso)) / 1000; return s
 const toast = (t) => { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (el.style.display = 'none'), 2500); };
 const sizeOf = (v) => { const [w, h] = String(v.size || '1280x800').split('x').map(Number); return { w: w || 1280, h: h || 800 }; };
 
-let state = { topics: [] }, topic = null, slug = null, hover = null, modalId = null, compareId = null;
+let state = { topics: [] }, topic = null, slug = null, hover = null;
 
 function route() { const m = location.hash.match(/^#\/t\/(.+)$/); slug = m ? decodeURIComponent(m[1]) : null; refresh(true); }
 addEventListener('hashchange', route);
@@ -252,7 +284,7 @@ function render(full) {
   if ($('#agentspop').classList.contains('on')) renderAgentsPop();
   if (document.activeElement !== $('#e-count') && !$('#e-count').value) $('#e-count').placeholder = topic.settings.count;
   renderRounds(full); renderChat(); renderChips();
-  if (modalId) openModal(modalId, true);
+  if (modalIds.length) openModal(); renderTray();
 }
 // ---- view prefs (per browser) ----
 const pref = { get(k, d) { try { const v = localStorage.getItem('evo.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
@@ -325,7 +357,8 @@ $('#agentspop').onchange = (e) => { const k = e.target.dataset.numInput; if (k) 
 // Variant pages get the same quiet scrollbars (same origin, so the style can be added on load).
 const FRAME_CSS = `*{scrollbar-width:thin;scrollbar-color:#262833 transparent}::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#262833;border-radius:6px}::-webkit-scrollbar-button{display:none}`;
 document.addEventListener('load', (e) => { if (e.target.tagName !== 'IFRAME') return;
-  try { const d = e.target.contentDocument; if (d && !d.getElementById('evo-sb')) { const st = d.createElement('style'); st.id = 'evo-sb'; st.textContent = FRAME_CSS; d.head.appendChild(st); } } catch {} }, true);
+  try { const d = e.target.contentDocument; if (d && !d.getElementById('evo-sb')) { const st = d.createElement('style'); st.id = 'evo-sb'; st.textContent = FRAME_CSS; d.head.appendChild(st);
+    d.addEventListener('keydown', (k) => { if (k.key === 'Escape' && modalIds.length) closeModal(); }); } } catch {} }, true);
 
 // ---- evolve controls ----
 $('.stepper [data-step="-1"]').onclick = () => { $('#e-count').value = Math.max(1, (+$('#e-count').value || topic.settings.count) - 1); };
@@ -342,10 +375,12 @@ function renderRounds(full) {
   if (host.querySelector('.empty')) host.innerHTML = '';
   for (const r of topic.rounds) {
     let sec = host.querySelector(`.round[data-n="${r.n}"]`);
-    if (!sec) { sec = document.createElement('section'); sec.className = 'round'; sec.dataset.n = r.n; sec.innerHTML = `<h2></h2><div class="cards"></div>`; host.appendChild(sec); }
+    if (!sec) { sec = document.createElement('section'); sec.className = 'round'; sec.dataset.n = r.n; sec.innerHTML = `<h2 draggable="true" title="Drag into the chat"></h2><div class="cards"></div>`; host.appendChild(sec);
+      const n = r.n; $('h2', sec).ondragstart = (e) => dragRef(e, { round: n }); }
     const from = r.parents.length ? ` · ${r.mode === 'blend' ? 'blend of' : 'from'} <b>${r.parents.map(esc).join(', ')}</b>` : '';
     const done = r.ids.filter((id) => topic.variants[id].status === 'done').length;
-    $('h2', sec).innerHTML = `Round <b>${r.n}</b>${from} · ${done}/${r.ids.length} done${r.note ? ` · <q>${esc(r.note)}</q>` : ''}`;
+    const dead = r.ids.filter((id) => topic.variants[id].dead).length;
+    $('h2', sec).innerHTML = `Round <b>${r.n}</b>${from} · ${done}/${r.ids.length} done${dead ? ` · ${dead} killed` : ''}${r.note ? ` · <q>${esc(r.note)}</q>` : ''}`;
     const cards = $('.cards', sec);
     for (const id of r.ids) { let el = cardEls.get(id); if (!el) { el = makeCard(id); cardEls.set(id, el); cards.appendChild(el); } updateCard(el, topic.variants[id]); }
   }
@@ -353,15 +388,20 @@ function renderRounds(full) {
 }
 function makeCard(id) {
   const el = document.createElement('article'); el.className = 'card'; el.dataset.id = id;
-  el.innerHTML = `<div class="ctop"><span class="cid"></span><span class="badge"></span><span class="st"></span></div>
-    <div class="thumb"></div>
+  el.innerHTML = `<div class="ctop" draggable="true"><span class="cid"></span><span class="badge"></span><span class="st"></span>
+      <button class="icon cmpb" title="Compare side by side (or ⌘-click the picture)"><i class="ri-layout-column-line"></i></button>
+      <button class="icon killb" title="Kill: grey it out and sink it"><i class="ri-skull-2-line"></i></button></div>
+    <div class="thumb" draggable="true"></div>
     <div class="cbody"><div class="ctitle"></div><div class="csum"></div>
       <div class="crow"><button class="heart" title="Like (pick for the next round)"><i class="ri-heart-line"></i></button>
       <textarea class="field note" rows="1" placeholder="Note on this one…"></textarea></div><div class="kids"></div></div>`;
   $('.heart', el).onclick = () => like(id, !topic.variants[id].liked);
   const note = $('.note', el);
   note.onchange = () => api(`/api/topics/${slug}/variants/${id}`, { note: note.value, ...(note.value && !topic.variants[id].liked ? { liked: true } : {}) });
-  $('.thumb', el).onclick = () => openModal(id);
+  $('.thumb', el).onclick = (e) => (e.metaKey || e.shiftKey || e.ctrlKey ? toggleCmp(id) : openModal(id));
+  $('.cmpb', el).onclick = () => toggleCmp(id);
+  $('.killb', el).onclick = () => kill(id, !topic.variants[id].dead);
+  for (const h of [$('.ctop', el), $('.thumb', el)]) h.ondragstart = (e) => dragRef(e, { id });
   el.onmouseenter = () => { hover = id; applyHover(); drawLinks(); }; el.onmouseleave = () => { hover = null; applyHover(); drawLinks(); };
   return el;
 }
@@ -370,7 +410,10 @@ function updateCard(el, v) {
   const b = $('.badge', el); b.textContent = `${v.model} · ${v.effort}`; b.className = `badge ${v.model}`;
   const st = $('.st', el); st.className = `st ${v.status}`;
   st.textContent = v.status === 'running' ? `working ${ago(v.startedAt)}` : v.status === 'done' ? (v.doneAt ? `${((Date.parse(v.doneAt) - Date.parse(v.startedAt)) / 1000 | 0)}s` : 'done') : v.status;
-  el.classList.toggle('liked', !!v.liked);
+  el.classList.toggle('liked', !!v.liked); el.classList.toggle('dead', !!v.dead); el.classList.toggle('incmp', cmp.includes(v.id));
+  $('.killb', el).innerHTML = v.dead ? '<i class="ri-arrow-go-back-line"></i>' : '<i class="ri-skull-2-line"></i>';
+  $('.killb', el).title = v.dead ? 'Revive' : 'Kill: grey it out and sink it';
+  $('.cmpb', el).classList.toggle('on', cmp.includes(v.id));
   $('.heart', el).classList.toggle('on', !!v.liked); $('.heart i', el).className = v.liked ? 'ri-heart-fill' : 'ri-heart-line';
   $('.ctitle', el).textContent = v.title || (v.status === 'running' ? '' : v.status === 'done' ? '(untitled)' : '');
   $('.csum', el).textContent = v.status === 'failed' || v.status === 'timeout' ? (v.error || 'The agent did not finish.') : (v.summary || v.direction || '');
@@ -412,7 +455,40 @@ function drawLinks() {
 }
 addEventListener('resize', () => { if (topic) { for (const el of cardEls.values()) $('.thumb', el).dataset.key = ''; renderRounds(false); } });
 
-async function like(id, on) { await api(`/api/topics/${slug}/variants/${id}`, { liked: on }); }
+async function like(id, on) { await api(`/api/topics/${slug}/variants/${id}`, { liked: on, ...(on ? { dead: false } : {}) }); }
+async function kill(id, on) { await api(`/api/topics/${slug}/variants/${id}`, { dead: on }); toast(on ? `Killed ${id} — it sinks to the bottom; ↶ revives it` : `Revived ${id}`); }
+let cmp = [];
+function toggleCmp(id) { cmp = cmp.includes(id) ? cmp.filter((x) => x !== id) : [...cmp, id]; renderTray(); if (topic) renderRounds(false); if (modalIds.length > 1 || (modalIds.length && cmp.length > 1)) openModal(); }
+function renderTray() {
+  const t = $('#tray'); t.classList.toggle('on', cmp.length > 0);
+  t.innerHTML = `<span>Compare</span>${cmp.map((id) => `<span class="ref">${esc(id)}<button data-uncmp="${esc(id)}">×</button></span>`).join('')}
+    <button class="btn primary" data-opencmp ${cmp.length < 2 ? 'disabled' : ''}>Side by side</button><button class="btn" data-clrcmp>Clear</button>`;
+}
+$('#tray').onclick = (e) => { const t = e.target;
+  if (t.dataset.uncmp) toggleCmp(t.dataset.uncmp);
+  if (t.closest('[data-opencmp]') && cmp.length > 1) openModal(cmp);
+  if (t.closest('[data-clrcmp]')) { cmp = []; renderTray(); renderRounds(false); } };
+// Drag a card or a round header into the chat: it becomes a chip on the next message ("I want this one").
+function dragRef(e, ref) { e.dataTransfer.setData('application/x-evo', JSON.stringify(ref)); e.dataTransfer.setData('text/plain', ref.id ? `#${ref.id}` : `round ${ref.round}`); e.dataTransfer.effectAllowed = 'copy'; }
+let refs = [];
+const refLabel = (r) => r.image ? 'image' : r.id ? `${r.id}${topic?.variants[r.id]?.title ? ` · ${topic.variants[r.id].title}` : ''}` : `Round ${r.round}`;
+const refHtml = (r) => r.image ? `<img src="${esc(r.image)}" alt="">` : esc(refLabel(r));
+function renderAttach() { $('#attach').innerHTML = refs.map((r, i) => `<span class="ref">${refHtml(r)}<button type="button" data-unref="${i}">×</button></span>`).join(''); }
+$('#attach').onclick = (e) => { const i = e.target.dataset.unref; if (i !== undefined) { refs.splice(+i, 1); renderAttach(); } };
+const chatEl = $('.chat'); let dragDepth = 0;
+const isDrop = (e) => e.dataTransfer.types.includes('application/x-evo') || e.dataTransfer.types.includes('Files');
+async function upload(file) {
+  if (!file || !file.type.startsWith('image/')) return toast('Only images can be attached');
+  const r = await fetch(`/api/topics/${slug}/upload?name=${encodeURIComponent(file.name || 'paste.png')}`, { method: 'POST', headers: { 'content-type': file.type }, body: file });
+  const j = await r.json(); if (!r.ok) return toast('Upload failed'); refs.push({ image: j.url, path: j.path }); renderAttach();
+}
+$('#say').addEventListener('paste', (e) => { const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/')); if (files.length) { e.preventDefault(); files.forEach(upload); } });
+chatEl.addEventListener('dragenter', (e) => { if (isDrop(e)) { dragDepth++; chatEl.classList.add('drop'); } });
+chatEl.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; chatEl.classList.remove('drop'); } });
+chatEl.addEventListener('dragover', (e) => { if (isDrop(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+chatEl.addEventListener('drop', (e) => { const raw = e.dataTransfer.getData('application/x-evo'); dragDepth = 0; chatEl.classList.remove('drop');
+  if (!raw) { if (e.dataTransfer.files.length) { e.preventDefault(); [...e.dataTransfer.files].forEach(upload); } return; } e.preventDefault();
+  const r = JSON.parse(raw); if (!refs.some((x) => x.id === r.id && x.round === r.round)) refs.push(r); renderAttach(); $('#say').focus(); });
 function liked() { return topic ? Object.values(topic.variants).filter((v) => v.liked) : []; }
 function renderChips() {
   const l = liked();
@@ -435,7 +511,9 @@ $('#evolve').onclick = async () => {
   await Promise.all(picks.map((p) => api(`/api/topics/${slug}/variants/${p.id}`, { liked: false })));
   $('#e-note').value = ''; $('#e-count').value = '';
 };
-$('#compose').onsubmit = (e) => { e.preventDefault(); const t = $('#say').value.trim(); if (!t) return; send('chat', t); $('#say').value = ''; };
+$('#compose').onsubmit = (e) => { e.preventDefault(); let t = $('#say').value.trim(); if (!t && !refs.length) return;
+  if (!t) t = refs.every((r) => r.image) ? '' : refs.length > 1 || refs[0].round ? 'I want these' : 'I want this one';
+  send('chat', t, refs.length ? { refs } : {}); $('#say').value = ''; refs = []; renderAttach(); };
 $('#say').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#compose').requestSubmit(); } };
 
 function renderChat() {
@@ -444,49 +522,67 @@ function renderChat() {
   m.innerHTML = topic.chat.map((c) => {
     const k = c.kind && c.kind !== 'chat' ? `<div class="k">${esc(c.kind)}${c.picks?.length ? ` · ${c.picks.map((p) => esc(p.id)).join(', ')}` : ''}${c.count ? ` · ${c.count}` : ''}${c.mode && c.picks?.length > 1 ? ` · ${esc(c.mode)}` : ''}</div>` : '';
     const qs = c.queue && q.get(c.queue) ? ` · ${q.get(c.queue).status === 'new' ? 'waiting for the chat' : 'chat is on it'}` : '';
-    return `<div class="msg ${c.from}">${k}${esc(c.text)}<small>${ago(c.at)} ago${qs}</small></div>`;
+    const rf = (c.refs || []).map((r) => `<span class="ref" data-goto='${esc(JSON.stringify(r))}'>${refHtml(r)}</span>`).join('');
+    return `<div class="msg ${c.from}">${k}${rf ? `<div>${rf}</div>` : ''}${esc(c.text)}<small>${ago(c.at)} ago${qs}</small></div>`;
   }).join('') || '<div class="empty" style="padding:20px">Say what you want designed, then press Start round 1.</div>';
   if (atBottom) m.scrollTop = m.scrollHeight;
   $('#status').textContent = topic.status || '';
 }
 
+$('#msgs').onclick = (e) => { const g = e.target.closest('[data-goto]'); if (!g) return; const r = JSON.parse(g.dataset.goto);
+  if (r.image) window.open(r.image, '_blank'); else if (r.id) openModal(r.id); else document.querySelector(`.round[data-n="${r.round}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 function frameHtml(v, maxW, maxH, label) {
   const { w, h } = sizeOf(v); const sc = Math.min(1, maxW / w, maxH / h);
   return `<div class="frame" style="width:${w * sc}px;height:${h * sc}px"><span>${esc(label)}</span><iframe sandbox="allow-scripts allow-same-origin" src="/v/${slug}/${encodeURIComponent(v.id)}/index.html?t=${encodeURIComponent(v.doneAt || '')}" style="width:${w}px;height:${h}px;transform:scale(${sc})"></iframe></div>`;
 }
-function openModal(id, soft) {
-  const v = topic.variants[id]; if (!v) return;
-  const changed = modalId !== id || !soft; modalId = id; $('#modal').classList.add('on');
-  const stage = $('#mstage');
-  if (changed || stage.dataset.key !== `${id}|${v.doneAt}|${compareId}`) {
-    stage.dataset.key = `${id}|${v.doneAt}|${compareId}`;
-    const W = innerWidth - 340 - 48, H = innerHeight - 70; const cmp = compareId && topic.variants[compareId];
-    stage.innerHTML = v.status !== 'done' ? `<div class="wait">${esc(v.status)}</div>` : cmp
-      ? frameHtml(cmp, W / 2 - 8, H, `${cmp.id} (parent)`) + frameHtml(v, W / 2 - 8, H, v.id) : frameHtml(v, W, H, `${v.id} · ${v.size || '1280x800'} · click and use it`);
+let modalIds = [];
+function openModal(ids) {
+  if (ids !== undefined) modalIds = (Array.isArray(ids) ? ids : [ids]).filter((id) => topic.variants[id]);
+  if (!modalIds.length) return closeModal();
+  $('#modal').classList.add('on');
+  const stage = $('#mstage'); const vs = modalIds.map((id) => topic.variants[id]);
+  const key = vs.map((v) => `${v.id}@${v.doneAt}`).join('|') + `|${innerWidth}x${innerHeight}`;
+  if (stage.dataset.key !== key) {
+    stage.dataset.key = key;
+    const n = vs.length, W = (innerWidth - 40 - (n - 1) * 16) / n, H = innerHeight - 48 - 20 - 36 - 120;
+    stage.innerHTML = vs.map((v) => `<div class="mcol" data-col="${esc(v.id)}"><div class="mhead"></div>
+      ${v.status === 'done' ? frameHtml(v, W, H, '') : `<div class="wait">${esc(v.status)}</div>`}<div class="mfoot"></div></div>`).join('');
+    stage.querySelectorAll('.mcol').forEach((c) => { const f = c.querySelector('.frame'); c.style.width = Math.max(f ? f.offsetWidth : 0, Math.min(W, 360)) + 'px'; });
   }
-  const parents = v.parents.map((p) => `<button class="plink" data-cmp="${esc(p)}">${esc(p)}</button>`).join(', ');
-  $('#mside').innerHTML = `<button class="x" data-close>✕</button>
-    <h4>${esc(v.id)} · ${esc(v.title || '')}</h4>
-    <div><span class="badge ${v.model}">${esc(v.model)} · ${esc(v.effort)}</span> <span class="st ${v.status}">${esc(v.status)}</span></div>
-    <div class="csum">${esc(v.summary || v.direction || '')}</div>
-    ${v.parents.length ? `<div class="csum">Grew from ${parents}${compareId ? ` · <button class="plink" data-cmp="">stop comparing</button>` : ' · click one to compare side by side'}</div>` : ''}
-    <button class="heart ${v.liked ? 'on' : ''}" data-like style="align-self:flex-start"><i class="${v.liked ? 'ri-heart-fill' : 'ri-heart-line'}"></i> ${v.liked ? 'Liked' : 'Like'}</button>
-    <textarea class="field" id="m-note" placeholder="What you like, what should change…">${esc(v.note || '')}</textarea>
-    <span class="grow" style="flex:1"></span>
-    <button class="btn" data-more>More like this (asks the chat)</button>
-    <button class="btn primary" data-ship><i class="ri-rocket-line"></i> Ship this — build it for real</button>`;
-  $('#m-note').onchange = (e) => api(`/api/topics/${slug}/variants/${id}`, { note: e.target.value, ...(e.target.value && !v.liked ? { liked: true } : {}) });
+  for (const v of vs) {
+    const col = stage.querySelector(`.mcol[data-col="${CSS.escape(v.id)}"]`); if (!col) continue;
+    col.classList.toggle('dead', !!v.dead);
+    const parents = v.parents.filter((p) => !modalIds.includes(p));
+    col.querySelector('.mhead').innerHTML = `<b>${esc(v.id)} · ${esc(v.title || '')}</b><span class="badge ${v.model}">${esc(v.model)} · ${esc(v.effort)}</span><span class="grow"></span>
+      ${parents.map((p) => `<button class="mbtn" data-add="${esc(p)}" title="Compare with its parent">+ ${esc(p)}</button>`).join('')}
+      ${modalIds.length > 1 ? `<button class="icon" data-drop="${esc(v.id)}" title="Take out of the comparison"><i class="ri-close-line"></i></button>` : ''}`;
+    const foot = col.querySelector('.mfoot'); const noteEl = foot.querySelector('input');
+    if (noteEl && document.activeElement === noteEl) continue; // do not clobber what is being typed
+    foot.innerHTML = `<div class="csum">${esc(v.summary || v.direction || '')}</div>
+      <div class="acts"><button class="mbtn like ${v.liked ? 'on' : ''}" data-like="${esc(v.id)}"><i class="${v.liked ? 'ri-heart-fill' : 'ri-heart-line'}"></i> ${v.liked ? 'Liked' : 'Like'}</button>
+      <button class="mbtn kill ${v.dead ? 'on' : ''}" data-kill="${esc(v.id)}"><i class="${v.dead ? 'ri-arrow-go-back-line' : 'ri-skull-2-line'}"></i> ${v.dead ? 'Revive' : 'Kill'}</button>
+      <span class="grow"></span>
+      <button class="mbtn" data-more="${esc(v.id)}" title="Ask the chat for a round grown from this one">More like this</button>
+      <button class="mbtn ship" data-ship="${esc(v.id)}" title="Build it for real with /ui-manager"><i class="ri-rocket-line"></i> Ship</button></div>
+      <input class="field" data-note="${esc(v.id)}" placeholder="Note: what to keep, what to change" value="${esc(v.note || '')}">`;
+  }
 }
+function closeModal() { $('#modal').classList.remove('on'); modalIds = []; $('#mstage').innerHTML = ''; $('#mstage').dataset.key = ''; }
 $('#modal').onclick = async (e) => {
-  const t = e.target.closest('[data-close],[data-like],[data-ship],[data-cmp],[data-more]');
-  if (e.target === $('#modal') || e.target === $('#mstage') || t?.hasAttribute('data-close')) { $('#modal').classList.remove('on'); modalId = null; compareId = null; return; }
-  if (!t) return; const v = topic.variants[modalId];
-  if (t.hasAttribute('data-like')) await like(v.id, !v.liked);
-  if (t.hasAttribute('data-cmp')) { compareId = t.dataset.cmp || null; openModal(v.id); }
-  if (t.hasAttribute('data-more')) { await send('evolve', $('#m-note').value.trim(), { picks: [{ id: v.id, note: $('#m-note').value.trim() }], count: topic.settings.count, mode: 'split' }); }
-  if (t.hasAttribute('data-ship') && confirm(`Ship ${v.id} to /ui-manager? It becomes a real pull request.`)) { await send('ship', `Ship ${v.id}${$('#m-note').value.trim() ? ` — ${$('#m-note').value.trim()}` : ''}`, { picks: [{ id: v.id, note: $('#m-note').value.trim() }] }); $('#modal').classList.remove('on'); modalId = null; }
+  const t = e.target.closest('[data-close],[data-like],[data-kill],[data-ship],[data-add],[data-drop],[data-more]');
+  if (e.target === $('#modal') || e.target === $('#mstage') || t?.hasAttribute('data-close')) return closeModal();
+  if (!t) return; const d = t.dataset;
+  if (d.like) await like(d.like, !topic.variants[d.like].liked);
+  if (d.kill) await kill(d.kill, !topic.variants[d.kill].dead);
+  if (d.add) { cmp = [...new Set([...modalIds, d.add])]; renderTray(); openModal(cmp); }
+  if (d.drop) { cmp = cmp.filter((x) => x !== d.drop); renderTray(); openModal(modalIds.filter((x) => x !== d.drop)); }
+  const note = (id) => $(`#mstage [data-note="${CSS.escape(id)}"]`)?.value.trim() || '';
+  if (d.more) await send('evolve', note(d.more), { picks: [{ id: d.more, note: note(d.more) }], count: topic.settings.count, mode: 'split' });
+  if (d.ship && confirm(`Ship ${d.ship} to /ui-manager? It becomes a real pull request.`)) { await send('ship', `Ship ${d.ship}${note(d.ship) ? ` — ${note(d.ship)}` : ''}`, { picks: [{ id: d.ship, note: note(d.ship) }] }); closeModal(); }
 };
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && modalId) { $('#modal').classList.remove('on'); modalId = null; compareId = null; } });
+$('#modal').addEventListener('change', (e) => { const id = e.target.dataset.note; if (!id) return; const v = topic.variants[id];
+  api(`/api/topics/${slug}/variants/${id}`, { note: e.target.value, ...(e.target.value && !v.liked && !v.dead ? { liked: true } : {}) }); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && modalIds.length) closeModal(); });
 
 layout(); route();
 </script>

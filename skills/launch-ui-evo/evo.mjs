@@ -134,6 +134,7 @@ function variantBrief(t, v, round) {
   }).join('');
   const history = v.parents.length ? lineage(t, v.parents[0]).filter((x) => x.note && !v.parents.includes(x.id))
     .map((x) => `- ${x.id}: ${x.note}`).join('\n') : '';
+  const killed = Object.values(t.variants).filter((x) => x.dead && x.title).map((x) => `- ${x.id} · ${x.title}${x.summary ? `: ${x.summary}` : ''}`).join('\n');
   const refs = fs.readdirSync(path.join(topicsDir, t.slug)).filter((f) => /\.(png|jpe?g|webp)$/i.test(f))
     .map((f) => `- \`${path.join(topicsDir, t.slug, f)}\``).join('\n');
   return `# UI evo — variant ${v.id} (round ${round.n}, topic "${t.title}")
@@ -146,6 +147,7 @@ ${t.brief || '(no brief written)'}
 ${refs ? `\n## Reference pictures (look at them with Read)\n${refs}\n` : ''}
 ${round.note ? `## What Billy said for this round\n${round.note}\n` : ''}
 ${v.parents.length ? `## You grow from ${v.parents.length > 1 ? 'these designs (combine what he liked in each)' : 'this design'}\nRead the parent HTML first. Keep what Billy liked; change what his note asks for.\n${parentLines}` : ''}
+${killed ? `## Billy killed these designs — do not make anything like them\n${killed}\n` : ''}
 ${history ? `## Earlier notes on this family (still apply unless overruled)\n${history}\n` : ''}
 ${v.direction ? `## Your direction\n${v.direction}\n\nThe other designers have other directions. Stay on yours so the round has real variety.\n` : `## Variety\nYou are number ${round.ids.length} of ${round.count}. Make yours clearly different from the obvious take${v.parents.length ? ' while keeping what he liked' : ''}.\n`}
 ## What to make
@@ -214,7 +216,7 @@ async function handle(req, res) {
   let r;
   if (p === '/' ) return sendFile(res, path.join(HERE, 'app.html'));
   if ((r = p.match(/^\/v\/([^/]+)\/([^/]+)\/(.*)$/))) { const f = within(variantDir(r[1], r[2]), r[3] || 'index.html'); return f ? sendFile(res, f) : json(res, 400, {}); }
-  if ((r = p.match(/^\/ref\/([^/]+)\/([^/]+)$/))) { const f = within(path.join(topicsDir, r[1]), r[2]); return f ? sendFile(res, f) : json(res, 400, {}); }
+  if ((r = p.match(/^\/ref\/([^/]+)\/((?:uploads\/)?[^/]+)$/))) { const f = within(path.join(topicsDir, r[1]), r[2]); return f ? sendFile(res, f) : json(res, 400, {}); }
   if (p.startsWith('/kit/')) {
     const f = within(KIT, p.slice(5)); if (!f) return json(res, 400, {});
     return sendFile(res, f, f.endsWith('.css') ? (s) => s.split(`file://${AX}/`).join('/ax/') : undefined);
@@ -226,6 +228,16 @@ async function handle(req, res) {
   }
   if (p === '/api/state') return json(res, 200, { topics: listTopics(), agentSeen: agentSeen ? new Date(agentSeen).toISOString() : null,
     agentWaiting: waiters.length > 0, queue: queueAll().filter((q) => q.status !== 'handled').slice(-50) });
+  if ((r = p.match(/^\/api\/topics\/([^/]+)\/upload$/)) && m === 'POST') {
+    // A screenshot dropped or pasted into the page's chat box: saved under the topic, handed to the T3 chat by path.
+    const t = loadTopic(r[1]); if (!t) return json(res, 404, {});
+    const ext = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif' }[req.headers['content-type']] || '.png';
+    const chunks = []; let size = 0;
+    for await (const c of req) { size += c.length; if (size > 25e6) return json(res, 413, { error: 'too big' }); chunks.push(c); }
+    const name = `${now().replace(/[:.]/g, '-')}${ext}`; const dir = path.join(topicsDir, t.slug, 'uploads'); fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, name), Buffer.concat(chunks));
+    return json(res, 200, { path: path.join(dir, name), url: `/ref/${t.slug}/uploads/${name}` });
+  }
   if (p === '/api/topics' && m === 'POST') { const b = await body(req); if (!b.title) return json(res, 400, { error: 'title' }); const t = newTopic(b);
     if (b.fromPage) pushQueue({ topic: t.slug, kind: 'new-topic', text: b.brief || '' }); return json(res, 200, t); }
   if ((r = p.match(/^\/api\/topics\/([^/]+)$/))) {
@@ -238,7 +250,8 @@ async function handle(req, res) {
   if ((r = p.match(/^\/api\/topics\/([^/]+)\/variants\/([^/]+)$/)) && m === 'POST') {
     const t = loadTopic(r[1]); const v = t && t.variants[r[2]]; if (!v) return json(res, 404, {});
     const b = await body(req);
-    for (const k of ['title', 'summary', 'liked', 'note', 'error', 'size']) if (k in b) v[k] = b[k];
+    for (const k of ['title', 'summary', 'liked', 'note', 'error', 'size', 'dead']) if (k in b) v[k] = b[k];
+    if (b.dead) v.liked = false; // a killed design is never a pick
     if (b.status) { v.status = b.status; if (b.status === 'done' || b.status === 'failed') v.doneAt = now(); if (b.status === 'running') { v.startedAt = now(); delete v.doneAt; v.error = ''; } }
     saveTopic(t); return json(res, 200, v);
   }
@@ -248,8 +261,9 @@ async function handle(req, res) {
     if (r[2] === 'say') { t.chat.push({ from: 'agent', text: b.text, at: now() }); saveTopic(t); return json(res, 200, {}); }
     // From the page: the chat box, Evolve and Ship all land in the chat log and in the queue the T3 chat waits on.
     const kind = ['chat', 'evolve', 'ship', 'retry'].includes(b.kind) ? b.kind : 'chat';
-    const it = pushQueue({ topic: t.slug, kind, text: b.text || '', picks: b.picks || [], count: b.count, mode: b.mode });
-    t.chat.push({ from: 'billy', kind, text: b.text || '', picks: b.picks || [], count: b.count, mode: b.mode, at: now(), queue: it.id });
+    const refs = (b.refs || []).filter((r) => (r.id && t.variants[r.id]) || (r.round && t.rounds[r.round - 1]) || (r.path && r.path.startsWith(path.join(topicsDir, t.slug, 'uploads') + path.sep)));
+    const it = pushQueue({ topic: t.slug, kind, text: b.text || '', picks: b.picks || [], refs, count: b.count, mode: b.mode });
+    t.chat.push({ from: 'billy', kind, text: b.text || '', picks: b.picks || [], refs, count: b.count, mode: b.mode, at: now(), queue: it.id });
     saveTopic(t); return json(res, 200, it);
   }
   if (p === '/api/next') {
@@ -322,7 +336,7 @@ async function main() {
     case 'wait': {
       await start(console.error);
       // Long-polls until the page sends something; each poll also tells the page a chat is listening.
-      for (;;) { const it = await api('/api/next?timeout=50').catch(() => null); if (it && it.id) { const t = await api(`/api/topics/${it.topic}`); return say({ ...it, topicTitle: t.title, liked: Object.values(t.variants).filter((v) => v.liked).map((v) => ({ id: v.id, note: v.note, title: v.title })) }); } if (!it && !(await up())) await new Promise((r) => setTimeout(r, 1000)); }
+      for (;;) { const it = await api('/api/next?timeout=50').catch(() => null); if (it && it.id) { const t = await api(`/api/topics/${it.topic}`); return say({ ...it, topicTitle: t.title, killed: Object.values(t.variants).filter((v) => v.dead).map((v) => v.id), liked: Object.values(t.variants).filter((v) => v.liked).map((v) => ({ id: v.id, note: v.note, title: v.title })) }); } if (!it && !(await up())) await new Promise((r) => setTimeout(r, 1000)); }
     }
     case 'round': {
       const directions = f.directions ? JSON.parse(fs.readFileSync(f.directions, 'utf8')) : [];
@@ -344,7 +358,7 @@ async function main() {
       const t = await api(`/api/topics/${f._[0]}`);
       const lines = [`${t.title}  (${t.slug})  settings ${JSON.stringify(t.settings)}`];
       for (const r of t.rounds) { lines.push(`round ${r.n} ${r.mode}${r.parents.length ? ` from ${r.parents.join(', ')}` : ''}${r.note ? ` — "${r.note}"` : ''}`);
-        for (const id of r.ids) { const v = t.variants[id]; lines.push(`  ${v.liked ? '♥' : ' '} ${id.padEnd(8)} ${v.status.padEnd(8)} ${v.model.padEnd(6)} ${v.title}${v.note ? `  ← "${v.note}"` : ''}`); } }
+        for (const id of r.ids) { const v = t.variants[id]; lines.push(`  ${v.dead ? '✕' : v.liked ? '♥' : ' '} ${id.padEnd(8)} ${v.status.padEnd(8)} ${v.model.padEnd(6)} ${v.title}${v.note ? `  ← "${v.note}"` : ''}`); } }
       if (t.queue.length) lines.push(`unhandled page messages: ${t.queue.map((q) => `${q.id} ${q.kind} ${q.status}`).join(', ')}`);
       return say(lines.join('\n'));
     }
@@ -355,7 +369,7 @@ async function main() {
       const r = f.round ? t.rounds.find((x) => x.n === +f.round) : t.rounds[t.rounds.length - 1]; if (!r) throw new Error('no rounds yet');
       const dir = path.join(topicsDir, t.slug, 'sheets', `r${r.n}`); fs.mkdirSync(dir, { recursive: true });
       const takes = [];
-      for (const id of r.ids) { const v = t.variants[id]; if (v.status !== 'done') continue;
+      for (const id of r.ids) { const v = t.variants[id]; if (v.status !== 'done' || v.dead) continue;
         takes.push({ label: `${id} · ${v.title || ''}`, note: v.model, images: [shot(t.slug, id, path.join(dir, `${id}.png`))] }); }
       const spec = path.join(dir, 'spec.json'); const out = f.out || path.join(dir, `round-${r.n}.png`);
       writeJson(spec, { title: `${t.title} · round ${r.n}${r.parents.length ? ` from ${r.parents.join(', ')}` : ''} · ${takes.length}/${r.ids.length} done`, cols: +(f.cols || 4), tileWidth: 560, imageHeight: +(f.height || 560), takes });

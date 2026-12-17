@@ -62,13 +62,21 @@ The page reaches this chat only through the queue. After every reply, keep a wai
   he sends during a round queue up (the page shows "chat is on it") and wake you after.
 - Never run two waiters. Never use `sleep` or polling loops.
 
-A message is `{id, topic, kind, text, picks:[{id, note}], count, mode, liked:[…]}`. Handle it, then
+A message is `{id, topic, kind, text, picks:[{id, note}], refs:[…], count, mode, liked:[…], killed:[ids]}`.
+
+- **`refs`** are what Billy dragged or pasted into the chat box: `{id}` = a design ("I want this one"),
+  `{round}` = a whole round, `{image, path}` = a screenshot he dropped or pasted. **Read every `path` with Read
+  before answering.** A screenshot that shows the target or the real app is a reference for the agents: copy it to
+  the topic folder as the next `ref-N.png`, so every later brief lists it.
+- **`killed`** designs are greyed out on the page (he can revive them). Never use a killed design as a parent unless
+  he names it. Briefs already list every killed design under "do not make anything like them"; when you write
+  directions, steer away from them too. A killed design is left off the round's sheet. Handle it, then
 `node $EVO handled <id>` (a round started with `--queue <id>` marks it for you).
 
 | kind | do |
 | --- | --- |
 | `evolve` | §4 with `--parents` = `picks` ids (none = a fresh seed round), `--count` = `count`, `--mode` = `mode`, `--note` = `text`. Each pick's `note` is already in every child's brief. |
-| `chat` | Answer in the page: `node $EVO say <topic> "<reply>"`. If it asks for designs ("4 more like 13g but taller"), treat it as an evolve. If it changes the ask ("it's for phone"), update the brief (`node $EVO brief <topic> --brief-file F`) or put it in the next round's `--note`. |
+| `chat` | Look at its `refs` first (designs, rounds, screenshots). Answer in the page: `node $EVO say <topic> "<reply>"`. If it asks for designs ("4 more like 13g but taller"), treat it as an evolve. If it changes the ask ("it's for phone"), update the brief (`node $EVO brief <topic> --brief-file F`) or put it in the next round's `--note`. |
 | `retry` | `node $EVO rerun <topic> <id>`, then spawn one agent on that variant's `BRIEF.md` (same model). |
 | `ship` | §5. |
 | `new-topic` | The topic exists; its brief is Billy's words. Tighten it per §2 if needed, then start round 1. |
