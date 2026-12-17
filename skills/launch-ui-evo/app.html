@@ -364,7 +364,7 @@ button:focus-visible,.x-t2:focus-visible{outline:0;box-shadow:var(--x-ring)!impo
     </div>
     <div class="x-cvui" style="left:12px;top:12px" id="rchips"></div>
     <div class="x-cvui x-tipup" style="left:12px;bottom:14px"><button class="x-ib" id="zOut" data-tip="Zoom out"><i class="ri-subtract-line"></i></button><span class="mono t2" id="zPct" style="min-width:38px;text-align:center;font-size:11px"></span><button class="x-ib" id="zIn" data-tip="Zoom in"><i class="ri-add-line"></i></button><span class="zs"></span><button class="x-ib" id="zFit" data-tip="Fit all rounds"><i class="ri-fullscreen-line"></i></button></div>
-    <div class="x-hint">scroll to zoom · drag or middle-drag to pan · double-click a card to open · drag a card into the chat</div>
+    <div class="x-hint">scroll to zoom · drag or middle-drag to pan · click a card to open · drag a card into the chat</div>
 
     <div class="x-pill" id="pill">
       <span class="chk" id="pillChk"><i class="ri-check-line"></i></span>
@@ -692,7 +692,7 @@ cv.addEventListener('mouseover', (e) => { const c = e.target.closest('.x-card');
 cv.addEventListener('mouseleave', () => { if (S.hover) { S.hover = null; hl(); } });
 cv.addEventListener('click', (e) => { const go = e.target.closest('[data-go]'); if (go) { goTo(go.dataset.go); return; }
   const c = e.target.closest('.x-card'); if (!c) return; const id = c.dataset.id; const a = e.target.closest('[data-a]');
-  if (a) act(a.dataset.a, id); else if (e.metaKey || e.ctrlKey || e.shiftKey) act('cmp', id); else { S.sel = id; render(); } });
+  if (a) act(a.dataset.a, id); else if (e.metaKey || e.ctrlKey || e.shiftKey) act('cmp', id); else openBig(id); });
 cv.addEventListener('dblclick', (e) => { const c = e.target.closest('.x-card'); if (c && !e.target.closest('[data-a],[data-go]')) openBig(c.dataset.id); });
 function goTo(id) { if (!V(id)) return; S.sel = id; render(); flyTo(id); }
 
