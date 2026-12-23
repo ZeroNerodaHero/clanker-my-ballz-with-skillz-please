@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Human audit</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234ade80' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5.5 5.5L20 6.5'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #06070b; --card: rgb(16 17 20); --line: rgb(34 36 45); --edge: rgb(50 53 66);
+    --t1: rgb(252 252 252); --t2: rgb(200 201 209); --t3: rgb(143 146 165);
+    --blue: 82 111 255; --good: 74 222 128; --bad: 244 63 94; --wait: 250 204 21;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--t1); font: 14px/20px Geist, Inter, -apple-system, system-ui, sans-serif; letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; }
+  button, textarea { font: inherit; letter-spacing: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid rgb(var(--blue)); outline-offset: 1px; }
+  svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  a { color: inherit; }
+
+  main { max-width: 1120px; margin: 0 auto; padding: 36px 24px 112px; }
+  .top { display: flex; align-items: center; gap: 16px; margin-bottom: 28px; }
+  h1 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.025em; }
+  .link { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 8px; color: var(--t2); text-decoration: none; white-space: nowrap; }
+  .link:hover { background: var(--card); color: var(--t1); }
+
+  h2 { margin: 28px 0 10px; font-size: 14px; line-height: 20px; font-weight: 600; }
+  h2 + .note { margin: -6px 0 10px; color: var(--t3); max-width: 80ch; }
+  .card { border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden; }
+
+  .row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto 300px; column-gap: 16px; align-items: start; padding: 12px 16px; border-top: 1px solid var(--line); box-shadow: inset 2px 0 0 transparent; }
+  .row:first-child { border-top: 0; }
+  .row[data-verdict=works] { box-shadow: inset 2px 0 0 rgb(var(--good) / .7); }
+  .row[data-verdict=broken] { box-shadow: inset 2px 0 0 rgb(var(--bad)); background: rgb(var(--bad) / .05); }
+  .num { color: var(--t3); font-variant-numeric: tabular-nums; }
+  .name { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; font-weight: 600; }
+  .text { color: var(--t2); font-size: 13px; line-height: 19px; }
+  .text:first-child { color: var(--t1); font-size: 14px; line-height: 20px; }
+  .text code, .answer code { font: 12px ui-monospace, Menlo, monospace; background: var(--line); border-radius: 4px; padding: 1px 4px; }
+  .answer { margin-top: 4px; font-size: 13px; line-height: 19px; color: var(--t3); }
+  .answer[data-now=true] { color: rgb(var(--wait)); }
+  .chip { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 9px; font-size: 11px; font-weight: 600; background: rgb(var(--blue) / .2); color: rgb(150 168 255); }
+  .chip[data-state=again] { background: rgb(var(--wait) / .15); color: rgb(var(--wait)); }
+
+  .pick { display: flex; gap: 6px; }
+  .pick button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 86px; height: 34px; border: 1px solid var(--edge); border-radius: 8px; background: transparent; color: var(--t2); font-weight: 500; }
+  .pick button:hover { background: var(--line); color: var(--t1); }
+  .pick .works[aria-pressed=true] { background: rgb(var(--good) / .16); border-color: rgb(var(--good) / .6); color: rgb(var(--good)); }
+  .pick .broken[aria-pressed=true] { background: rgb(var(--bad) / .18); border-color: rgb(var(--bad) / .75); color: rgb(255 120 145); }
+
+  textarea { display: block; width: 100%; height: 34px; min-height: 34px; padding: 6px 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--bg); resize: none; overflow: hidden; }
+  textarea::placeholder { color: var(--t3); opacity: 1; }
+  textarea:focus { outline: none; border-color: rgb(var(--blue)); }
+  .drop textarea { border-color: rgb(var(--blue)); border-style: dashed; }
+  .shots { display: flex; flex-wrap: wrap; gap: 6px; }
+  .shot { position: relative; margin-top: 6px; }
+  .shot img { display: block; width: 64px; height: 44px; object-fit: cover; border: 1px solid var(--edge); border-radius: 6px; }
+  .shot button { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 1px solid var(--edge); border-radius: 9px; background: var(--bg); }
+  .shot button svg { width: 9px; height: 9px; }
+
+  footer { position: fixed; inset: auto 0 0; border-top: 1px solid var(--line); background: rgb(10 11 15); }
+  .bar { height: 2px; background: rgb(var(--good)); transition: width .2s; }
+  .foot { display: flex; align-items: center; gap: 16px; max-width: 1120px; margin: 0 auto; padding: 14px 24px; font-variant-numeric: tabular-nums; }
+  .counts { display: flex; gap: 14px; color: var(--t3); white-space: nowrap; }
+  .counts .on-good { color: rgb(var(--good)); } .counts .on-bad { color: rgb(255 120 145); }
+  .said { margin-left: auto; color: var(--t2); text-align: right; }
+  .said.warn { color: rgb(var(--wait)); }
+  .submit { width: 124px; height: 36px; flex: none; border: 0; border-radius: 9px; background: rgb(var(--blue)); color: #fff; font-weight: 600; }
+  .submit:hover { background: rgb(100 125 250); }
+  .submit:disabled { background: var(--line); color: var(--t3); cursor: default; }
+
+  .list a { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-top: 1px solid var(--line); text-decoration: none; font-weight: 500; }
+  .list a:first-child { border-top: 0; } .list a:hover { background: rgb(24 24 26); }
+  .list .counts { margin-left: auto; font-weight: 400; }
+  .empty { color: var(--t3); }
+
+  @media (max-width: 900px) {
+    main { padding: 24px 14px 112px; }
+    .row { grid-template-columns: 20px minmax(0, 1fr); row-gap: 10px; padding: 12px; }
+    .pick, .say { grid-column: 2; }
+    .pick button { flex: 1; width: auto; }
+    .foot { padding: 12px 14px; flex-wrap: wrap; row-gap: 8px; }
+    .said { order: 3; margin: 0; width: 100%; text-align: left; } .said:empty { display: none; }
+    .submit { margin-left: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
+</style>
+</head>
+<body>
+<main></main>
+<script>
+const slug = location.pathname.slice(1);
+const main = document.querySelector('main');
+const ICON = { works: 'M4 12.5l5.5 5.5L20 6.5', broken: 'M6 6l12 12M18 6L6 18', out: 'M8 16L17 7M9 7h8v8' };
+const CHIP = { sent: 'Sent', fixing: 'Fixing', again: 'Check again' };
+
+const h = (tag, props, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) k.startsWith('on') ? el.addEventListener(k.slice(2), v) : el.setAttribute(k, v);
+  el.append(...kids.filter((k) => k !== null && k !== ''));
+  return el;
+};
+const icon = (name) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', ICON[name]); s.append(p); return s; };
+// **bold**, `code` and addresses; everything else is plain text.
+const rich = (text) => text.split(/(\*\*.+?\*\*|`[^`]+`|https?:\/\/[^\s)]+[^\s).,])/).map((t) =>
+  /^\*\*.+\*\*$/.test(t) ? h('b', {}, t.slice(2, -2)) : /^`.+`$/.test(t) ? h('code', {}, t.slice(1, -1)) : /^https?:/.test(t) ? h('a', { href: t, target: '_blank', rel: 'noreferrer' }, t) : t);
+const call = async (route, body, type = 'application/json') => {
+  const r = await fetch(`/api/audits${route}`, body && { method: 'POST', headers: { 'content-type': type }, body: type === 'application/json' ? JSON.stringify(body) : body, keepalive: type === 'application/json' });
+  const v = await r.json();
+  if (!r.ok) throw new Error(v.error || r.status);
+  return v;
+};
+
+// ---------- every page ----------
+
+async function showList() {
+  const audits = await call('');
+  main.append(h('div', { class: 'top' }, h('h1', {}, 'Human audits')), audits.length
+    ? h('div', { class: 'card list' }, ...audits.map((a) => h('a', { href: `/${a.slug}` }, a.title, countsOf(a.items))))
+    : h('p', { class: 'empty' }, 'None yet.'));
+}
+function countsOf(items) {
+  const n = (v) => items.filter((it) => it.verdict === v).length;
+  return h('span', { class: 'counts' }, h('span', n('works') ? { class: 'on-good' } : {}, `${n('works')} ${n('works') === 1 ? 'works' : 'work'}`), h('span', n('broken') ? { class: 'on-bad' } : {}, `${n('broken')} broken`), h('span', {}, `${n(null)} left`));
+}
+
+// ---------- one page ----------
+
+let audit; let busy = false; let offline = false;
+const rows = new Map();    // item id → the parts of its row that change
+const timers = new Map();  // item id → its save, about to go out
+const saves = new Set();   // saves on their way
+const unsaved = new Set(); // items a save failed for
+const itemOf = (id) => audit.items.find((it) => it.id === id);
+const isNew = (it) => !!it.verdict && JSON.stringify([it.verdict, it.note, it.shots]) !== it.sent;
+
+function save(id) {
+  clearTimeout(timers.get(id)); timers.delete(id);
+  const { verdict, note, shots } = itemOf(id);
+  const p = call(`/${slug}/items/${id}`, { verdict, note, shots }).then(() => { unsaved.delete(id); offline = false; }, () => { unsaved.add(id); offline = true; }).finally(() => { saves.delete(p); paintFoot(); });
+  saves.add(p);
+  return p;
+}
+function edit(id, change, wait = 0) {
+  Object.assign(itemOf(id), change);
+  paint(id); paintFoot();
+  clearTimeout(timers.get(id));
+  timers.set(id, setTimeout(() => save(id), wait));
+}
+// Something typed or pasted on an unmarked item is a complaint: it counts as Broken without another press.
+const complain = (id, change, wait) => edit(id, { ...change, verdict: itemOf(id).verdict || 'broken' }, wait);
+
+function addShots(id, files) {
+  for (const f of files) call(`/${slug}/items/${id}/shot`, f, f.type).then(({ name }) => complain(id, { shots: [...itemOf(id).shots, name] }), (e) => { offline = !e.message; say(`That picture was not added: ${e.message}`, true); });
+}
+const picturesIn = (data) => [...(data?.files || [])].filter((f) => f.type.startsWith('image/'));
+
+function rowOf(it) {
+  const press = (verdict) => h('button', { type: 'button', class: verdict, onclick: () => edit(it.id, { verdict: itemOf(it.id).verdict === verdict ? null : verdict }) }, icon(verdict), verdict === 'works' ? 'Works' : 'Broken');
+  const label = it.name || it.text;
+  const parts = { works: press('works'), broken: press('broken'), chip: h('span', { class: 'chip' }), answer: h('div', { class: 'answer' }), shots: h('div', { class: 'shots' }) };
+  parts.box = h('textarea', { rows: 1, placeholder: "What's wrong? Or paste a screenshot", 'aria-label': `What is wrong with: ${label}`,
+    oninput: (e) => { fit(e.target); e.target.value ? complain(it.id, { note: e.target.value }, 300) : edit(it.id, { note: '' }, 300); },
+    onpaste: (e) => { const files = picturesIn(e.clipboardData); if (files.length) { e.preventDefault(); addShots(it.id, files); } } });
+  parts.row = h('div', { class: 'row', 'data-item': it.id,
+    ondragover: (e) => { e.preventDefault(); parts.row.classList.add('drop'); }, ondragleave: () => parts.row.classList.remove('drop'),
+    ondrop: (e) => { e.preventDefault(); parts.row.classList.remove('drop'); addShots(it.id, picturesIn(e.dataTransfer)); } },
+    h('span', { class: 'num' }, it.id),
+    h('div', {}, it.name ? h('div', { class: 'name' }, h('span', {}, ...rich(it.name)), parts.chip) : null, it.text ? h('div', { class: 'text' }, ...rich(it.text)) : null, it.name ? null : parts.chip, parts.answer),
+    h('div', { class: 'pick', role: 'group', 'aria-label': label }, parts.works, parts.broken),
+    h('div', { class: 'say' }, parts.box, parts.shots));
+  rows.set(it.id, parts);
+  return parts.row;
+}
+const fit = (box) => { box.style.height = '34px'; box.style.height = `${Math.max(34, box.scrollHeight + 2)}px`; };
+
+function paint(id) {
+  const it = itemOf(id); const p = rows.get(id);
+  p.row.dataset.verdict = it.verdict || '';
+  for (const v of ['works', 'broken']) p[v].setAttribute('aria-pressed', it.verdict === v);
+  const state = it.state === 'again' ? (it.verdict ? '' : 'again') : isNew(it) || !it.verdict ? '' : it.state;
+  p.chip.hidden = !state; p.chip.style.display = state ? '' : 'none'; p.chip.dataset.state = state; p.chip.textContent = CHIP[state] || '';
+  p.answer.style.display = it.answer ? '' : 'none'; p.answer.dataset.now = state === 'again'; p.answer.replaceChildren(...rich(it.answer));
+  if (p.box.value !== it.note) { p.box.value = it.note; fit(p.box); }
+  if (p.shots.dataset.names !== it.shots.join()) {
+    p.shots.dataset.names = it.shots.join();
+    p.shots.replaceChildren(...it.shots.map((s) => h('span', { class: 'shot' }, h('a', { href: `/api/audits/${slug}/shots/${s}`, target: '_blank' }, h('img', { src: `/api/audits/${slug}/shots/${s}`, alt: 'Screenshot' })),
+      h('button', { type: 'button', 'aria-label': 'Remove screenshot', onclick: () => edit(id, { shots: itemOf(id).shots.filter((x) => x !== s) }) }, icon('broken')))));
+  }
+}
+
+const foot = { bar: h('div', { class: 'bar' }), counts: h('span'), said: h('span', { class: 'said', role: 'status' }), submit: h('button', { type: 'button', class: 'submit', onclick: submit }, 'Submit') };
+function say(text, warn) { foot.said.textContent = text; foot.said.classList.toggle('warn', !!warn); }
+function paintFoot() {
+  const counts = countsOf(audit.items); foot.counts.replaceWith(counts); foot.counts = counts;
+  foot.bar.style.width = `${(audit.items.filter((it) => it.verdict).length / audit.items.length) * 100}%`;
+  const waiting = audit.items.some(isNew);
+  foot.submit.disabled = busy || !waiting; foot.submit.textContent = busy ? 'Sending…' : 'Submit';
+  const last = audit.submits.at(-1);
+  if (offline) return say('Not saved yet: this page lost its server. It keeps trying.', true);
+  if (busy || waiting || !last) return say('');
+  if (last.told === false) return say('Saved, but the chat did not hear about it. Tell it you pressed Submit.', true);
+  const open = audit.items.filter((it) => it.verdict === 'broken').length; const again = audit.items.filter((it) => it.state === 'again' && !it.verdict).length;
+  const things = (n) => `${n} ${n === 1 ? 'thing' : 'things'}`;
+  say(open ? `The chat is fixing ${things(open)}.` : again ? `${things(again)} to check again.` : 'Nothing to fix.');
+}
+
+async function submit() {
+  busy = true; paintFoot();
+  try {
+    await Promise.all([...[...timers.keys()].map(save), ...saves]);
+    if (!unsaved.size) take(await call(`/${slug}/submit`, {}));
+  } catch { offline = true; }
+  busy = false; paintFoot();
+}
+
+// The server's copy wins, except on an item that is being typed in or not saved yet.
+function take(next) {
+  for (const it of next.items) {
+    const mine = itemOf(it.id);
+    const held = timers.has(it.id) || unsaved.has(it.id) || document.activeElement === rows.get(it.id).box;
+    Object.assign(mine, held && it.state !== 'again' ? { state: it.state, answer: it.answer, sent: it.sent } : it);
+  }
+  audit.submits = next.submits;
+  for (const it of audit.items) paint(it.id);
+  paintFoot();
+}
+
+async function showAudit() {
+  audit = await call(`/${slug}`);
+  document.title = audit.title;
+  main.append(h('div', { class: 'top' }, h('h1', {}, audit.title), audit.link ? h('a', { class: 'link', href: audit.link, target: '_blank', rel: 'noreferrer' }, new URL(audit.link).host, icon('out')) : null),
+    ...audit.groups.flatMap((g) => [g.title ? h('h2', {}, ...rich(g.title)) : null, g.note ? h('div', { class: 'note' }, ...rich(g.note)) : null, h('div', { class: 'card' }, ...g.ids.map((id) => rowOf(itemOf(id))))].filter(Boolean)));
+  document.body.append(h('footer', {}, foot.bar, h('div', { class: 'foot' }, foot.counts, foot.said, foot.submit)));
+  for (const it of audit.items) paint(it.id);
+  paintFoot();
+  const events = new EventSource(`/api/audits/${slug}/events`);
+  events.onmessage = async () => { const next = await call(`/${slug}`).catch(() => null); if (next) take(next); };
+  events.onopen = async () => { await Promise.all([...unsaved].map(save)); events.onmessage(); };
+  addEventListener('pagehide', () => [...timers.keys()].forEach(save));
+}
+
+(slug ? showAudit() : showList()).catch((e) => main.append(h('p', { class: 'empty' }, String(e.message || e))));
+</script>
+</body>
+</html>
