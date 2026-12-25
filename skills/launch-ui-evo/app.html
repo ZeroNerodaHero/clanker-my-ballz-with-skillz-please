@@ -286,6 +286,9 @@ button:focus-visible,.x-t2:focus-visible{outline:0;box-shadow:var(--x-ring)!impo
 .x-stage{position:relative;display:flex;align-items:center;justify-content:center;background:radial-gradient(100% 100% at 50% 0%,rgb(var(--bg3)),#08090d 75%);border-bottom:1px solid rgb(var(--stroke1));min-height:0;overflow:hidden}
 .x-bframe{position:relative;flex-shrink:0;border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px rgb(var(--stroke2))}
 .x-bframe iframe{pointer-events:auto}
+/* the open card shows the design big: fit to width, scroll down it, zoom with − / + */
+#big{position:fixed;z-index:80}#bigStage{display:block;overflow:auto;padding:12px}#bigStage .msg{text-align:center;margin-top:40px}#bigStage .x-bframe{margin:0 auto}
+.x-zm{min-width:44px;height:26px;padding:0 6px;border-radius:6px;font-size:11px;color:rgb(var(--t2))}.x-zm:hover{background:rgb(var(--bg3));color:rgb(var(--t1))}
 .x-stage .msg{color:rgb(var(--t3));font-size:12px}
 .x-ni{flex:1;height:28px;border-bottom:1px solid rgb(var(--stroke1));font-size:12px;color:rgb(var(--t1));min-width:0}
 .x-ni:focus{border-bottom-color:rgb(var(--primary))}
@@ -384,6 +387,9 @@ textarea.x-ni,.n-r textarea{height:auto;min-height:28px;max-height:168px;padding
         <span class="t3 mono" id="bigPos" style="font-size:11px"></span>
         <button class="x-ib" id="bigPrev" data-tip="Previous ←"><i class="ri-arrow-left-s-line"></i></button>
         <button class="x-ib" id="bigNext" data-tip="Next →"><i class="ri-arrow-right-s-line"></i></button>
+        <button class="x-zm mono" id="bigZo" style="min-width:26px;font-size:15px" title="Zoom out (−)">−</button>
+        <button class="x-zm mono" id="bigZt" title="Fit to width (0)">Fit</button>
+        <button class="x-zm mono" id="bigZi" style="min-width:26px;font-size:15px" title="Zoom in (+)">+</button>
         <button class="x-ib" id="bigX" data-tip="Close Esc"><i class="ri-close-line"></i></button>
       </div>
       <div class="x-stage" style="flex:1" id="bigStage"></div>
@@ -834,17 +840,18 @@ $('#evoGo').onclick = evolve; $('#pillGo').onclick = evolve;
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.target.matches('#x-in,#newform *') && topic) { e.preventDefault(); evolve(); } });
 
 /* ---------- open big ---------- */
-function openBig(id) { if (!V(id)) return; S.big = id; S.sel = id; $('#big').classList.add('open'); $('#cmp').classList.remove('open'); $('#newT').classList.remove('open'); render(); }
+function openBig(id) { if (!V(id)) return; if (S.big !== id) $('#bigStage').scrollTop = 0; S.big = id; S.sel = id; $('#big').classList.add('open'); $('#cmp').classList.remove('open'); $('#newT').classList.remove('open'); render(); }
 function sizeFloats() { if ($('#big').classList.contains('open')) fillBig(true); if ($('#cmp').classList.contains('open')) scaleCmp(); }
 function fillBig(resize) { const d = V(S.big); if (!d) return closeFloats(); const ds = inRound(d.round); const i = ds.indexOf(d);
   const left = $('#left'), big = $('#big'), { w, h } = sizeOf(d);
-  const availH = left.clientHeight - 58 - 16 - 44 - 120 - 24; const sc0 = Math.min(1, availH / h);
-  big.style.width = Math.max(Math.min(720, left.clientWidth - 32), Math.min(left.clientWidth - 32, w * sc0 + 26)) + 'px';
+  // The open card covers the whole window, so the design is readable; tall designs scroll instead of shrinking to fit.
+  big.style.width = Math.max(320, innerWidth - 32) + 'px';
   const stage = $('#bigStage'); const key = `${d.id}@${d.doneAt}|${d.status}`;
-  const W = stage.clientWidth - 24, H = stage.clientHeight - 24;
+  const W = stage.clientWidth - 24 - 8;
   if (stage.dataset.key !== key) { stage.dataset.key = key;
     stage.innerHTML = d.status === 'done' ? `<div class="x-bframe"><iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups" src="${vurl(d)}" style="width:${w}px;height:${h}px"></iframe></div>` : `<div class="msg">${d.status === 'running' ? `${esc(d.model)} is still building this one…` : `${esc(d.status)}: ${esc(d.error || 'the agent did not finish')}`}</div>`; }
-  const bf = $('.x-bframe', stage); if (bf && W > 0 && H > 0) { const sc = Math.min(1, W / w, H / h); bf.style.width = w * sc + 'px'; bf.style.height = h * sc + 'px'; bf.firstChild.style.transform = `scale(${sc})`; }
+  const bf = $('.x-bframe', stage); if (bf && W > 0) { const sc = S.bigZ || Math.min(1, W / w); bf.style.width = w * sc + 'px'; bf.style.height = h * sc + 'px'; bf.firstChild.style.transform = `scale(${sc})`;
+    $('#bigZt').textContent = S.bigZ ? Math.round(sc * 100) + '%' : 'Fit'; $('#bigZt').title = S.bigZ ? 'Back to fit width (0)' : `Fit to width: ${Math.round(sc * 100)}% (0)`; }
   if (resize) return;
   $('#bigId').textContent = d.id; $('#bigTtl').textContent = d.title || ''; $('#bigMod').textContent = `${d.model} · ${d.effort}`; $('#bigMod').className = `x-mod ${d.model}`; $('#bigSt').innerHTML = d.dead ? '<span class="x-st to">killed</span>' : status(d);
   $('#bigPos').textContent = `${i + 1} / ${ds.length} in Round ${d.round}`; $('#bigSum').textContent = d.summary || d.direction || '';
@@ -857,6 +864,11 @@ function fillBig(resize) { const d = V(S.big); if (!d) return closeFloats(); con
   $('#bigCmp').classList.toggle('on', S.cmp.includes(d.id)); $('#bigCmp').innerHTML = `<i class="ri-layout-column-line"></i>${S.cmp.includes(d.id) ? 'In compare' : 'Compare'}`; }
 function step(n) { const d = V(S.big); if (!d) return; const ds = inRound(d.round); S.big = ds[(ds.indexOf(d) + n + ds.length) % ds.length].id; S.sel = S.big; render(); }
 $('#bigPrev').onclick = () => step(-1); $('#bigNext').onclick = () => step(1); $('#bigX').onclick = () => closeFloats();
+// Zoom steps from what is on screen now; Fit (or 0) goes back to fit width.
+function zoomBig(f) { const bf = $('.x-bframe', $('#bigStage')); const d = V(S.big); if (!bf || !d) return; const cur = bf.offsetWidth / sizeOf(d).w;
+  S.bigZ = f ? Math.min(4, Math.max(0.1, Math.round(cur * f * 20) / 20)) : null; fillBig(true); }
+$('#bigZi').onclick = () => zoomBig(1.25); $('#bigZo').onclick = () => zoomBig(0.8); $('#bigZt').onclick = () => zoomBig(0);
+$('#bigStage').addEventListener('wheel', (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoomBig(e.deltaY < 0 ? 1.1 : 1 / 1.1); }, { passive: false });
 $('#bigPick').onclick = () => act('pick', S.big); $('#bigKill').onclick = () => act('kill', S.big); $('#bigMore').onclick = () => act('more', S.big); $('#bigShip').onclick = () => act('ship', S.big); $('#bigCmp').onclick = () => act('cmp', S.big);
 $('#bigNote').oninput = (e) => { const id = S.big; saveNote(id, e.target.value); const v = V(id); if (EL[id]) updateCard(EL[id], v); $('#bigPick').classList.toggle('on', !!v.liked); $('#bigPick').innerHTML = `<i class="ri-check-line"></i>${v.liked ? 'Picked' : 'Pick'}`; renderNotes(); renderPill(); };
 $('#bigFam').onclick = (e) => { const v = e.target.closest('[data-vs]'); if (v) { S.cmp = [S.big, v.dataset.vs]; openCmp(); return; } const j = e.target.closest('[data-jump]'); if (j) { S.big = j.dataset.jump; S.sel = S.big; render(); } };
@@ -889,7 +901,8 @@ $('#cmpClear').onclick = () => { S.cmp = []; $('#cmp').classList.remove('open');
 new ResizeObserver(() => sizeFloats()).observe($('#left'));
 function closeFloats() { $('#big').classList.remove('open'); $('#cmp').classList.remove('open'); $('#newT').classList.remove('open'); S.big = null; $('#bigStage').innerHTML = ''; $('#bigStage').dataset.key = ''; $('#cmpCols').innerHTML = ''; cmpKey = ''; closeMenus(); }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeFloats(); return; } if (e.target.matches('input,textarea')) return;
-  if ($('#big').classList.contains('open') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); step(e.key === 'ArrowLeft' ? -1 : 1); } });
+  if ($('#big').classList.contains('open') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); step(e.key === 'ArrowLeft' ? -1 : 1); }
+  if ($('#big').classList.contains('open') && !e.metaKey && !e.ctrlKey && ['+', '=', '-', '0'].includes(e.key)) { e.preventDefault(); zoomBig(e.key === '0' ? 0 : e.key === '-' ? 0.8 : 1.25); } });
 
 /* ---------- chat ---------- */
 function refHtml(r) { if (r.image) return `<span class="x-tag img" data-img="${esc(r.image)}"><img src="${esc(r.image)}" alt=""></span>`;
