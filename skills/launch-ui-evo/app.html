@@ -88,6 +88,9 @@ body.dragging iframe{pointer-events:none}
 .x-card.fam{border-color:rgb(var(--primary)/.45)}
 .x-card.dim{opacity:.38}
 .x-card.killed{opacity:.32;filter:grayscale(1)}
+/* quick select: click picks, the unpicked fade and get killed on Done */
+.qs .x-card.qsoff{opacity:.45}.qs .x-card.qson{border-color:rgb(var(--up));box-shadow:0 0 0 2px rgb(var(--up)/.7)}
+#qsBar .rc.on{background:rgb(var(--primary));color:#fff}#qsBar .rc.kill{color:rgb(var(--down))}#qsBar .qn{font-size:12px;padding:0 8px;color:rgb(var(--t2));white-space:nowrap}
 .x-card.killed:hover{opacity:.7}
 .x-lbl{display:contents}
 .x-pv{position:relative;overflow:hidden;border-radius:9px 9px 0 0;background:radial-gradient(120% 90% at 50% 0%,rgb(var(--bg3)) 0%,#0a0b10 70%);flex-shrink:0}
@@ -369,6 +372,7 @@ textarea.x-ni,.n-r textarea{height:auto;min-height:28px;max-height:168px;padding
       <div class="x-empty" id="empty" hidden></div>
     </div>
     <div class="x-cvui" style="left:12px;top:12px" id="rchips"></div>
+    <div class="x-cvui" style="right:12px;top:12px" id="qsBar"></div>
     <div class="x-cvui x-tipup" style="left:12px;bottom:14px"><button class="x-ib" id="zOut" data-tip="Zoom out"><i class="ri-subtract-line"></i></button><span class="mono t2" id="zPct" style="min-width:38px;text-align:center;font-size:11px"></span><button class="x-ib" id="zIn" data-tip="Zoom in"><i class="ri-add-line"></i></button><span class="zs"></span><button class="x-ib" id="zFit" data-tip="Fit all rounds"><i class="ri-fullscreen-line"></i></button></div>
     <div class="x-hint">scroll to zoom · drag or middle-drag to pan · click a card to open · drag a card into the chat</div>
 
@@ -689,7 +693,9 @@ function render() {
 $('#rchips').onclick = (e) => { const b = e.target.closest('[data-fit]'); if (!b) return; fitRounds(b.dataset.fit === 'all' ? topic.rounds.map((r) => r.n) : [+b.dataset.fit], true); };
 function classes() { const f = fam(S.hover || S.sel); for (const v of all()) { const el = EL[v.id]; if (!el) continue; const inF = f.has(v.id);
     el.classList.toggle('sel', v.id === S.sel); el.classList.toggle('killed', !!v.dead); el.classList.toggle('fam', inF && v.id !== S.sel);
-    el.classList.toggle('dim', !!S.hover && f.size > 0 && !inF && !v.dead); }
+    el.classList.toggle('dim', !!S.hover && f.size > 0 && !inF && !v.dead);
+    const q = S.qs && v.round === lastRound() && !v.dead; el.classList.toggle('qson', q && !!v.liked); el.classList.toggle('qsoff', q && !v.liked); }
+  renderQs();
   $$('.n-r[data-id]').forEach((r) => r.classList.toggle('hov', !!S.hover && f.has(r.dataset.id))); }
 function renderEdges() { if (!topic) return; let base = '', hot = '';
   if (pref.get('lines', true)) { const f = fam(S.hover || S.sel);
@@ -702,6 +708,7 @@ cv.addEventListener('mouseover', (e) => { const c = e.target.closest('.x-card');
 cv.addEventListener('mouseleave', () => { if (S.hover) { S.hover = null; hl(); } });
 cv.addEventListener('click', (e) => { const go = e.target.closest('[data-go]'); if (go) { goTo(go.dataset.go); return; }
   const c = e.target.closest('.x-card'); if (!c) return; const id = c.dataset.id; const a = e.target.closest('[data-a]');
+  if (S.qs && !a) { quickPick(id); return; }
   if (a) act(a.dataset.a, id); else if (e.metaKey || e.ctrlKey || e.shiftKey) act('cmp', id); else openBig(id); });
 cv.addEventListener('dblclick', (e) => { const c = e.target.closest('.x-card'); if (c && !e.target.closest('[data-a],[data-go]')) openBig(c.dataset.id); });
 function goTo(id) { if (!V(id)) return; S.sel = id; render(); flyTo(id); }
@@ -840,6 +847,19 @@ $('#evoGo').onclick = evolve; $('#pillGo').onclick = evolve;
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.target.matches('#x-in,#newform *') && topic) { e.preventDefault(); evolve(); } });
 
 /* ---------- open big ---------- */
+// Quick select: click cards in the newest round to pick them, then Done kills every one left unpicked.
+const qsLeft = () => inRound(lastRound()).filter((d) => !d.liked && !d.dead && d.status !== 'running');
+function quickPick(id) { const d = V(id); if (!d || d.round !== lastRound() || d.status === 'running') return toast(d && d.status === 'running' ? `${id} is still building` : 'Quick select works on the newest round');
+  const on = !d.liked; d.liked = on; if (on) d.dead = false; render(); postV(id, { liked: on, ...(on ? { dead: false } : {}) }); }
+function renderQs() { const b = $('#qsBar'); if (!b || !topic) return; document.body.classList.toggle('qs', !!S.qs);
+  if (!S.qs) { setHTML(b, `<button class="rc" data-qs="on" title="Click cards to pick them; the rest get killed"><i class="ri-flashlight-line"></i>Quick select</button>`); return; }
+  const n = inRound(lastRound()).filter((d) => d.liked).length, k = qsLeft().length;
+  setHTML(b, `<span class="qn"><b>${n}</b> picked · click cards to pick</span><button class="rc kill" data-qs="done" ${k ? '' : 'disabled'}><i class="ri-close-circle-line"></i>Done: kill the other ${k}</button><button class="rc" data-qs="off">Cancel</button>`); }
+$('#qsBar').onclick = async (e) => { const t = e.target.closest('[data-qs]'); if (!t) return; const m = t.dataset.qs;
+  if (m === 'on') { S.qs = true; fitRounds([lastRound()], true); }
+  if (m === 'off') S.qs = false;
+  if (m === 'done') { const ks = qsLeft(); for (const d of ks) { d.dead = true; d.liked = false; } S.qs = false; render(); await Promise.all(ks.map((d) => postV(d.id, { dead: true }))); toast(`Killed ${ks.length}: listed under Avoid these`); }
+  render(); };
 function openBig(id) { if (!V(id)) return; if (S.big !== id) $('#bigStage').scrollTop = 0; S.big = id; S.sel = id; $('#big').classList.add('open'); $('#cmp').classList.remove('open'); $('#newT').classList.remove('open'); render(); }
 function sizeFloats() { if ($('#big').classList.contains('open')) fillBig(true); if ($('#cmp').classList.contains('open')) scaleCmp(); }
 function fillBig(resize) { const d = V(S.big); if (!d) return closeFloats(); const ds = inRound(d.round); const i = ds.indexOf(d);
