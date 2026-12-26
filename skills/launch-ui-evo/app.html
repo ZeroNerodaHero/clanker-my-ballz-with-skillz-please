@@ -67,7 +67,8 @@ i[class^="ri-"]{line-height:1}
 body.dragging,body.dragging *{user-select:none}
 body.dragging iframe{pointer-events:none}
 /* canvas */
-#cv{position:absolute;inset:0;overflow:hidden;cursor:grab;background-image:radial-gradient(rgb(var(--stroke1)) 1px,transparent 1.2px);background-size:24px 24px}
+#cv{position:absolute;inset:0;overflow:hidden;cursor:grab}
+#grid{position:absolute;left:0;top:0;pointer-events:none;background-image:radial-gradient(rgb(var(--stroke1)) 1px,transparent 1.2px);will-change:transform}
 #cv.pan{cursor:grabbing}
 #world{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
 #world.anim{transition:transform .38s cubic-bezier(.2,.7,.2,1)}
@@ -82,7 +83,7 @@ body.dragging iframe{pointer-events:none}
 @container (max-width:1250px){.x-hint{display:none}}
 .x-left{container-type:inline-size}
 .x-empty{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);color:rgb(var(--t3));font-size:13px;text-align:center;max-width:420px;line-height:19px}
-.x-card{position:absolute;width:280px;display:flex;flex-direction:column;border:1px solid rgb(var(--stroke1));border-radius:10px;background:rgb(var(--bg2));cursor:pointer;transition:left .3s,top .3s,opacity .2s,border-color .12s}
+.x-card{position:absolute;left:0;top:0;width:280px;display:flex;flex-direction:column;border:1px solid rgb(var(--stroke1));border-radius:10px;background:rgb(var(--bg2));cursor:pointer;transition:transform .3s,opacity .2s,border-color .12s}
 .x-card:hover{border-color:rgb(var(--stroke2))}
 .x-card.sel{border-color:rgb(var(--primary)/.8);box-shadow:0 0 0 1px rgb(var(--primary)/.5)}
 .x-card.fam{border-color:rgb(var(--primary)/.45)}
@@ -95,6 +96,9 @@ body.dragging iframe{pointer-events:none}
 .x-lbl{display:contents}
 .x-pv{position:relative;overflow:hidden;border-radius:9px 9px 0 0;background:radial-gradient(120% 90% at 50% 0%,rgb(var(--bg3)) 0%,#0a0b10 70%);flex-shrink:0}
 .x-pv iframe,.x-tile iframe,.x-bframe iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none;background:#06070b}
+/* canvas cards and pick tiles show a still picture; a live page goes on top only when hovered a moment */
+.x-pv img.x-still,.x-tile img.x-still{position:absolute;display:block;background:#06070b}
+.x-pv iframe.x-live{opacity:0;transition:opacity .15s}.x-pv iframe.x-live.on{opacity:1}
 .x-meta{display:flex;align-items:center;gap:8px;padding:0 10px;height:30px;flex-shrink:0;border-top:1px solid rgb(var(--stroke1))}
 .x-id{font-family:'Geist Mono',monospace;font-size:11px;color:rgb(var(--t1));white-space:nowrap}
 .x-ttl{color:rgb(var(--t2));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
@@ -315,7 +319,7 @@ textarea.x-ni,.n-r textarea{height:auto;min-height:28px;max-height:168px;padding
 .t-r small{display:block;font-size:10.5px;color:rgb(var(--t3));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 .t-r small b{font-weight:500;color:rgb(var(--yellow));font-family:'Geist Mono',monospace;font-variant-numeric:tabular-nums}
 .t-prog{height:2px;border-radius:1px;background:rgb(var(--stroke1));margin-top:5px;overflow:hidden}
-.t-prog b{display:block;height:100%;background:rgb(var(--yellow));transition:width .3s}
+.t-prog b{display:block;height:100%;width:100%;background:rgb(var(--yellow));transform-origin:0 0;transition:transform .3s}
 .t-ck{width:16px;height:16px;margin-top:1px;flex-shrink:0;border-radius:5px;box-shadow:inset 0 0 0 1px rgb(var(--stroke2));display:flex;align-items:center;justify-content:center;color:transparent;font-size:12px;transition:background .12s,color .12s}
 .t-ck:hover{color:rgb(var(--t3));box-shadow:inset 0 0 0 1px rgb(var(--t3))}
 .t-r.done .t-ck{background:rgb(var(--up));box-shadow:none;color:#06070b}
@@ -363,6 +367,7 @@ textarea.x-ni,.n-r textarea{height:auto;min-height:28px;max-height:168px;padding
   </div>
   <div class="x-left" id="left">
     <div id="cv">
+      <div id="grid"></div>
       <div id="world">
         <div id="frames"></div>
         <svg class="x-esv" id="eBase"></svg>
@@ -509,10 +514,31 @@ function status(v) {
 }
 const tag = (id) => `<span class="x-tag" data-go="${esc(id)}">${esc(id)}</span>`;
 // A scaled live preview of a design. Same-origin pages get quiet scrollbars and Esc on load.
-function frame(v, W, H, max = 1) { const { w, h } = sizeOf(v); const sc = Math.min(max, W / w, H / h);
-  return { sc, w, h, html: `<iframe loading="lazy" tabindex="-1" sandbox="allow-scripts allow-same-origin" src="${vurl(v)}" style="width:${w}px;height:${h}px;transform:scale(${sc});left:${(W - w * sc) / 2}px;top:${(H - h * sc) / 2}px"></iframe>` }; }
+function frame(v, W, H, max = 1, cls = '') { const { w, h } = sizeOf(v); const sc = Math.min(max, W / w, H / h);
+  return { sc, w, h, html: `<iframe ${cls ? `class="${cls}" ` : ''}tabindex="-1" sandbox="allow-scripts allow-same-origin" src="${vurl(v)}" style="width:${w}px;height:${h}px;transform:scale(${sc});left:${(W - w * sc) / 2}px;top:${(H - h * sc) / 2}px"></iframe>` }; }
+// The same box as frame(), filled with the still picture the server made when the design was marked done.
+const turl = (v, r) => `/thumb/${encodeURIComponent(slug)}/${encodeURIComponent(v.id)}.jpg?t=${encodeURIComponent(v.doneAt || '')}${r ? `&r=${r}` : ''}`;
+function still(v, W, H) { const { w, h } = sizeOf(v); const sc = Math.min(1, W / w, H / h);
+  return `<img class="x-still" alt="" decoding="async" data-still="${esc(v.id)}" src="${turl(v)}" style="width:${w * sc}px;height:${h * sc}px;left:${(W - w * sc) / 2}px;top:${(H - h * sc) / 2}px">`; }
+// Live pages on the canvas: the newest round's cards go live after a moment of hover, a few at most (oldest leaves first).
+// A card whose picture is not made yet runs live until it is (the server makes it right after done).
+const LIVE = [], LIVE_MAX = 3; let liveT = null;
+function goLive(id, temp) { const v = V(id), el = EL[id]; if (!v || !el || v.status !== 'done' || el._pv.querySelector('iframe.x-live')) return;
+  if (!temp) { LIVE.push(id); while (LIVE.length > LIVE_MAX) dropLive(LIVE.shift()); }
+  el._pv.insertAdjacentHTML('beforeend', frame(v, CW - 2, PVH, 1, 'x-live').html); }
+function dropLive(id) { const i = LIVE.indexOf(id); if (i >= 0) LIVE.splice(i, 1); const el = EL[id]; const f = el && el._pv.querySelector('iframe.x-live'); if (f) f.remove(); }
+function hoverLive(id) { clearTimeout(liveT); const v = id && V(id); if (!v || v.status !== 'done' || v.round !== lastRound()) return;
+  if (LIVE.includes(id)) { LIVE.splice(LIVE.indexOf(id), 1); LIVE.push(id); return; }
+  liveT = setTimeout(() => { if (S.hover === id) goLive(id); }, 450); }
+// A picture not made yet: ask again every 3 s; meanwhile a newest-round card runs live as before.
+document.addEventListener('error', (e) => { const im = e.target; if (!(im instanceof HTMLImageElement) || !im.dataset.still) return; const v = V(im.dataset.still); if (!v) return;
+  const n = +(im.dataset.r || 0) + 1; im.dataset.r = n; if (n > 60) return;
+  if (n === 1 && im.closest('.x-pv') && v.round === lastRound() && !LIVE.includes(v.id)) goLive(v.id, true);
+  setTimeout(() => { if (im.isConnected) im.src = turl(v, n); }, 3000); }, true);
 const FRAME_CSS = `*{scrollbar-width:thin;scrollbar-color:#323542 transparent}::-webkit-scrollbar{width:4px;height:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#323542;border-radius:2px}::-webkit-scrollbar-button{display:none}`;
-document.addEventListener('load', (e) => { if (e.target.tagName !== 'IFRAME') return;
+document.addEventListener('load', (e) => {
+  if (e.target.tagName === 'IMG' && e.target.dataset.still && e.target.dataset.r) { const id = e.target.dataset.still; if (!LIVE.includes(id) && EL[id] && EL[id]._pv.contains(e.target)) dropLive(id); return; }
+  if (e.target.tagName !== 'IFRAME') return; if (e.target.classList.contains('x-live')) e.target.classList.add('on');
   try { const d = e.target.contentDocument; if (d && !d.getElementById('evo-sb')) { const st = d.createElement('style'); st.id = 'evo-sb'; st.textContent = FRAME_CSS; (d.head || d.documentElement).appendChild(st);
     d.addEventListener('keydown', (k) => { if (k.key === 'Escape') closeFloats(); }); } } catch {} }, true);
 
@@ -520,7 +546,7 @@ document.addEventListener('load', (e) => { if (e.target.tagName !== 'IFRAME') re
 function route() { const m = location.hash.match(/^#\/t\/(.+)$/); const next = m ? decodeURIComponent(m[1]) : null;
   if (next !== slug) { slug = next; resetTopic(); } refresh(); }
 addEventListener('hashchange', route);
-function resetTopic() { topic = null; fitted = false; for (const k in EL) delete EL[k]; $('#cards').innerHTML = ''; $('#frames').innerHTML = ''; $('#frames')._h = ''; $('#rchips')._h = ''; $('#x-msgs')._h = ''; $('#eBase').innerHTML = ''; $('#eHot').innerHTML = '';
+function resetTopic() { topic = null; fitted = false; LIVE.length = 0; clearTimeout(liveT); for (const k in EL) delete EL[k]; $('#cards').innerHTML = ''; $('#frames').innerHTML = ''; $('#frames')._h = ''; $('#rchips')._h = ''; $('#x-msgs')._h = ''; $('#eBase').innerHTML = ''; $('#eHot').innerHTML = '';
   Object.assign(S, { sel: null, hover: null, cmp: [], big: null, per: null, mixed: null }); closeFloats(); refs = []; renderAtt(); nKey = ''; $('#evoNote').value = ''; }
 let busy = false, again = false;
 async function refresh() {
@@ -560,7 +586,7 @@ function renderTList() { const ts = sortedTopics(); const open = ts.filter((t) =
     const sub = run ? `Round ${L.n} · <b>${L.finished}/${L.total}</b>` : t.done ? `Done · ${t.rounds} round${t.rounds === 1 ? '' : 's'}` : `${t.rounds} round${t.rounds === 1 ? '' : 's'} · ${t.variants} designs`;
     h += `<div class="t-r ${t.slug === slug ? 'on' : ''} ${t.done ? 'done' : ''}" data-ts="${esc(t.slug)}" title="${esc(t.title)}">
       <button class="t-ck" data-done="${esc(t.slug)}" title="${t.done ? 'Done: click to reopen' : 'Mark this UI done'}"><i class="ri-check-line"></i></button>
-      <span class="tm"><span class="tt">${esc(t.title)}</span><small>${sub} · ${ago(t.updatedAt)}</small>${run ? `<div class="t-prog"><b style="width:${Math.round(100 * L.finished / L.total)}%"></b></div>` : ''}</span>
+      <span class="tm"><span class="tt">${esc(t.title)}</span><small>${sub} · ${ago(t.updatedAt)}</small>${run ? `<div class="t-prog"><b style="transform:scaleX(${Math.round(100 * L.finished / L.total) / 100})"></b></div>` : ''}</span>
       <button class="x-ib t-del" data-del="${esc(t.slug)}" title="Delete topic (moves it to the trash folder)"><i class="ri-delete-bin-line"></i></button></div>`; }
   setHTML($('#tList'), h || '<div class="n-empty" style="padding:12px 8px">No topics yet</div>'); }
 $('#tList').onclick = async (e) => { const del = e.target.closest('[data-del]'), dn = e.target.closest('[data-done]'), row = e.target.closest('[data-ts]');
@@ -620,7 +646,13 @@ function layoutCanvas() { let x0 = 16; const P = {}, B = {};
     ds.forEach((d, i) => { P[d.id] = { x: x0 + (i % cols) * (CW + GX), y: Y0 + Math.floor(i / cols) * (CH + GY) }; });
     const rows = Math.max(1, Math.ceil(ds.length / cols)); const w = cols * (CW + GX) - GX; B[r.n] = { x: x0, w, h: Y0 + rows * (CH + GY) - GY + 16 }; x0 += w + RG; }
   LAY = { P, B }; }
-function applyV() { world.style.transform = `translate(${VW.x}px,${VW.y}px) scale(${VW.k})`; cv.style.backgroundPosition = `${VW.x}px ${VW.y}px`; cv.style.backgroundSize = `${24 * VW.k}px ${24 * VW.k}px`; $('#zPct').textContent = Math.round(VW.k * 100) + '%'; }
+const grid = $('#grid'); let gridG = 0;
+function applyV() { world.style.transform = `translate(${VW.x}px,${VW.y}px) scale(${VW.k})`;
+  const g = 24 * VW.k, d = devicePixelRatio || 1, snap = (n) => Math.round(n * d) / d;
+  if (g !== gridG) { gridG = g; grid.style.backgroundSize = `${g}px ${g}px`; grid.style.width = `calc(100% + ${2 * g}px)`; grid.style.height = `calc(100% + ${2 * g}px)`; }
+  grid.style.transform = `translate(${snap((VW.x % g + g) % g - g)}px,${snap((VW.y % g + g) % g - g)}px)`;
+  const z = Math.round(VW.k * 100) + '%'; if (zPct.textContent !== z) zPct.textContent = z; }
+const zPct = $('#zPct');
 function setV(nv, anim) { if (anim) { world.classList.add('anim'); setTimeout(() => world.classList.remove('anim'), 420); } Object.assign(VW, nv); applyV(); }
 function fitRounds(rs, anim) { const bs = rs.map((r) => LAY.B[r]).filter(Boolean); if (!bs.length) return; const x1 = Math.min(...bs.map((b) => b.x - 16)), x2 = Math.max(...bs.map((b) => b.x + b.w + 16)), h = Math.max(...bs.map((b) => b.h)); const w = x2 - x1;
   const cw = cv.clientWidth, ch = cv.clientHeight; if (!cw || !ch) return;
@@ -659,8 +691,8 @@ function updateCard(el, v) {
   setHTML(el._ft, v.note ? `<span class="nt" title="${esc(v.note)}">“${esc(v.note)}”</span>`
     : (v.parents.length ? 'from ' + v.parents.map((p) => tag(p)).join('') : '<span>seed</span>') + (kd.length ? `<span style="margin-left:6px">→</span>${kd.slice(0, 6).map((k) => tag(k.id)).join('')}${kd.length > 6 ? `<span>+${kd.length - 6}</span>` : ''}` : ''));
   const pv = el._pv, key = `${v.status}|${v.doneAt || ''}|${v.size || ''}`;
-  if (pv.dataset.key !== key) { pv.dataset.key = key;
-    if (v.status === 'done') pv.innerHTML = frame(v, CW - 2, PVH).html;
+  if (pv.dataset.key !== key) { pv.dataset.key = key; const li = LIVE.indexOf(v.id); if (li >= 0) LIVE.splice(li, 1);
+    if (v.status === 'done') pv.innerHTML = still(v, CW - 2, PVH);
     else if (v.status === 'running') pv.innerHTML = `<div class="x-work"><div class="bar"><b></b></div>${esc(v.model)} is building</div>`;
     else pv.innerHTML = `<div class="x-fail"><span><i class="ri-error-warning-line"></i> ${v.status === 'timeout' ? 'timed out' : esc(v.status)}</span><small>${esc(v.error || 'The agent did not finish.')}</small><button class="x-btn" data-a="retry"><i class="ri-restart-line"></i>Retry</button></div>`; }
 }
@@ -672,7 +704,7 @@ function render() {
   renderTop(); layoutCanvas();
   const ids = new Set(all().map((v) => v.id));
   for (const id in EL) if (!ids.has(id)) { EL[id].remove(); delete EL[id]; }
-  for (const v of all()) { const el = EL[v.id] || (EL[v.id] = makeCard(v.id)); const p = LAY.P[v.id]; el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; updateCard(el, v); }
+  for (const v of all()) { const el = EL[v.id] || (EL[v.id] = makeCard(v.id)); const p = LAY.P[v.id]; const tr = `translate(${p.x}px,${p.y}px)`; if (el._tr !== tr) { el._tr = tr; el.style.transform = tr; } updateCard(el, v); }
   if (!topic.rounds.length) renderEmpty(); else $('#empty').hidden = true;
   const cur = curR();
   setHTML($('#frames'), topic.rounds.map((r) => { const b = LAY.B[r.n], ds = inRound(r.n); const pk = ds.filter((d) => d.liked).length, wk = ds.filter((d) => d.status === 'running').length,
@@ -704,8 +736,8 @@ function renderEdges() { if (!topic) return; let base = '', hot = '';
       base += `<path class="g-e ${f.size ? 'dim' : ''}" d="${dd}"/>`; if (f.has(p) && f.has(d.id)) hot += `<path class="g-e hot" d="${dd}"/>`; } }
   $('#eBase').innerHTML = base; $('#eHot').innerHTML = hot; }
 function hl() { classes(); renderEdges(); renderGraph(); }
-cv.addEventListener('mouseover', (e) => { const c = e.target.closest('.x-card'); const id = c ? c.dataset.id : null; if (id !== S.hover) { S.hover = id; hl(); } });
-cv.addEventListener('mouseleave', () => { if (S.hover) { S.hover = null; hl(); } });
+cv.addEventListener('mouseover', (e) => { const c = e.target.closest('.x-card'); const id = c ? c.dataset.id : null; if (id !== S.hover) { S.hover = id; hl(); hoverLive(id); } });
+cv.addEventListener('mouseleave', () => { clearTimeout(liveT); if (S.hover) { S.hover = null; hl(); } });
 cv.addEventListener('click', (e) => { const go = e.target.closest('[data-go]'); if (go) { goTo(go.dataset.go); return; }
   const c = e.target.closest('.x-card'); if (!c) return; const id = c.dataset.id; const a = e.target.closest('[data-a]');
   if (S.qs && !a) { quickPick(id); return; }
@@ -799,7 +831,7 @@ function renderNotes() {
     h += ps.length ? ps.map((p) => nrow(p, 'pick')).join('') : `<div class="n-empty">Nothing picked yet: hover a card and press the check. Evolve with nothing picked starts a fresh round.</div>`;
     for (const c of ctx) h += `<div class="n-gh"><b>Round ${c.r.n}</b><span>grew from these · context</span>${c.r.note ? `<em title="${esc(c.r.note)}">${esc(c.r.note)}</em>` : ''}<span class="ln"></span><span class="mono">${c.ps.length}</span></div>` + c.ps.map((p) => nrow(p, 'ctx')).join('');
     box.innerHTML = h; box.scrollTop = st;
-    $$('[data-tile]', box).forEach((t) => { const v = V(t.dataset.tile); if (v && v.status === 'done') t.innerHTML = frame(v, 94, 56).html; });
+    $$('[data-tile]', box).forEach((t) => { const v = V(t.dataset.tile); if (v && v.status === 'done') t.innerHTML = still(v, 94, 56); });
     if (fk) { const i = box.querySelector(`textarea[data-n="${CSS.escape(fk[0])}"][data-kind="${fk[1]}"]`); if (i) { i.focus(); try { i.setSelectionRange(fk[2], fk[2]); } catch {} } }
   } else for (const i of $$('textarea[data-n]', box)) { const v = V(i.dataset.n); if (v && document.activeElement !== i && i.value !== (v.note || '')) i.value = v.note || ''; }
   let h = `<div class="n-gh"><b>Avoid these</b><span>${ks.length} killed · the next round steers away</span><span class="ln"></span></div>`;
@@ -945,7 +977,7 @@ function roundStatus() { const r = topic.rounds[topic.rounds.length - 1]; const 
   const run = ds.filter((d) => d.status === 'running').length;
   if (!run) return topic.status ? `<span class="x-dot work"></span><span>${esc(topic.status)}</span>` : '';
   const fin = ds.length - run, fl = ds.filter((d) => d.status === 'failed').length;
-  return `<span class="x-dot work"></span><span class="mono" title="${esc(topic.status || '')}">Round ${r.n} · <b>${fin}/${ds.length}</b> agents done${fl ? ` · ${fl} failed` : ''}</span><div class="t-prog x-rprog"><b style="width:${Math.round(100 * fin / ds.length)}%"></b></div>`; }
+  return `<span class="x-dot work"></span><span class="mono" title="${esc(topic.status || '')}">Round ${r.n} · <b>${fin}/${ds.length}</b> agents done${fl ? ` · ${fl} failed` : ''}</span><div class="t-prog x-rprog"><b style="transform:scaleX(${Math.round(100 * fin / ds.length) / 100})"></b></div>`; }
 $('#x-msgs').addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) { if (V(g.dataset.go)) goTo(g.dataset.go); return; }
   const r = e.target.closest('[data-round]'); if (r) { fitRounds([+r.dataset.round], true); return; } const i = e.target.closest('[data-img]'); if (i) window.open(i.dataset.img, '_blank'); });
 let refs = [];

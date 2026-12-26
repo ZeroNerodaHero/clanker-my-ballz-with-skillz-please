@@ -110,6 +110,7 @@ function createRound(t, { parents = [], mode = 'split', count, blend, note = '',
   const round = { n, createdAt: now(), parents, mode: !parents.length ? 'seed' : mixed === count ? 'blend' : mixed ? 'mixed' : 'split',
     singles: count - mixed, mixed, note, count, ids: [] };
   const models = t.settings.models.length ? t.settings.models : DEFAULTS.models;
+  const sharedArt = topicArt(t.slug);
   for (let i = 0; i < count; i++) {
     let id, ps;
     if (!parents.length) { id = String(Object.keys(t.variants).length + 1); ps = []; }
@@ -121,6 +122,7 @@ function createRound(t, { parents = [], mode = 'split', count, blend, note = '',
     t.variants[id] = v;
     round.ids.push(id);
     fs.mkdirSync(variantDir(t.slug, id), { recursive: true });
+    if (sharedArt) linkArt(variantDir(t.slug, id));
     fs.writeFileSync(path.join(variantDir(t.slug, id), 'BRIEF.md'), variantBrief(t, v, round));
   }
   t.rounds.push(round);
@@ -129,6 +131,11 @@ function createRound(t, { parents = [], mode = 'split', count, blend, note = '',
   return round.ids.map((id) => ({ id, model: t.variants[id].model, effort: t.variants[id].effort,
     brief: path.join(variantDir(t.slug, id), 'BRIEF.md') }));
 }
+
+// One art folder per topic (topics/<slug>/art/). Each design folder gets `art` as a link to it, so designs keep
+// writing `art/<file>` and nothing is copied 60 times.
+const topicArt = (slug) => { const d = path.join(topicsDir, slug, 'art'); return fs.existsSync(d) && fs.statSync(d).isDirectory() ? d : null; };
+function linkArt(dir) { const a = path.join(dir, 'art'); try { fs.lstatSync(a); return; } catch {} fs.symlinkSync('../../art', a); }
 
 function lineage(t, id) {
   const out = []; const seen = new Set(); const stack = [id];
@@ -175,7 +182,9 @@ networking, real APIs).
   \`<link rel="stylesheet" href="/kit/kit.css">\` and \`<script src="/kit/kit.js"></script>\` (fake wallets in
   \`window.MOCK\`). Read \`${KIT}/kit.css\` for its tokens and classes (\`.panel .seg .pill .menu …\`). Remix icons
   work as \`<i class="ri-search-line"></i>\`. Dark background \`#06070b\`.
-- Lay it out for a fixed frame, ${'`'}W×H${'`'} px (pick it — e.g. 440×640 for a card, 1280×800 for a page). The page shows
+${topicArt(t.slug) ? `- **Pictures** for this topic are in \`${path.join(dir, 'art')}/\` (a link to the topic's one shared art folder). Use them as
+  \`art/<file>\`; never copy, resize or add files there.
+` : ''}- Lay it out for a fixed frame, ${'`'}W×H${'`'} px (pick it — e.g. 440×640 for a card, 1280×800 for a page). The page shows
   it scaled down in a card and full size when clicked.
 - Fake data should look real (token tickers, SOL amounts, wallet names), never lorem ipsum.
 - **Load showing the interesting state** (the menu open, the hover, the filled form) so the card's thumbnail shows
@@ -214,21 +223,86 @@ function takeNext(topic) { const q = queueAll(); const it = q.find((x) => x.stat
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff',
   '.ttf': 'font/ttf', '.webp': 'image/webp', '.gif': 'image/gif' };
-function sendFile(res, file, transform) {
+function sendFile(res, file, transform, cache = 'no-store') {
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end('not found'); }
   const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
-  res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' });
+  res.writeHead(200, { 'content-type': type, 'cache-control': cache });
   if (transform) return res.end(transform(fs.readFileSync(file, 'utf8')));
   fs.createReadStream(file).pipe(res);
 }
 const within = (root, rel) => { const f = path.resolve(root, '.' + path.sep + rel); return f.startsWith(path.resolve(root) + path.sep) ? f : null; };
 const json = (res, code, v) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(v)); };
+const encPath = (s) => s.split('/').map(encodeURIComponent).join('/');
+
+// ---------- still pictures ----------
+// The page's canvas and picks list show a still picture of each design (topics/<slug>/thumbs/<id>.jpg), made once
+// when the design is marked done, or on first ask for older ones. Only an opened or briefly hovered design runs live.
+const THUMB_BOX = [556, 336]; // 2× the card preview (278×168): sharp on a Retina screen up to 100% canvas zoom
+const FRAME_CSS = `*{scrollbar-width:thin;scrollbar-color:#323542 transparent}::-webkit-scrollbar{width:4px;height:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#323542;border-radius:2px}::-webkit-scrollbar-button{display:none}`;
+const thumbFile = (slug, id) => within(topicsDir, `${slug}/thumbs/${id}.jpg`);
+const sizeWH = (v) => { const [w, h] = String(v.size || '1280x800').split('x').map(Number); return [w || 1280, h || 800]; };
+let livePort = PORT;
+const thumbJobs = new Map(); const thumbQueue = []; let thumbBusy = false;
+function thumbFresh(slug, id) { try { return fs.statSync(thumbFile(slug, id)).mtimeMs >= fs.statSync(path.join(variantDir(slug, id), 'index.html')).mtimeMs; } catch { return false; } }
+function queueThumb(slug, id) {
+  const k = `${slug}\n${id}`; if (thumbJobs.has(k)) return thumbJobs.get(k);
+  const p = new Promise((ok) => thumbQueue.push({ slug, id, ok })).finally(() => thumbJobs.delete(k));
+  thumbJobs.set(k, p); pumpThumbs(); return p;
+}
+async function pumpThumbs() { // one Chrome at a time
+  if (thumbBusy) return; thumbBusy = true;
+  while (thumbQueue.length) { const j = thumbQueue.shift(); let ok = false; try { ok = await makeThumb(j.slug, j.id); } catch (e) { console.error('thumb', j.slug, j.id, e.message); } j.ok(ok); }
+  thumbBusy = false;
+}
+const run = (cmd, args, ms = 60e3) => new Promise((ok) => { const c = spawn(cmd, args, { stdio: 'ignore' }); const t = setTimeout(() => c.kill('SIGKILL'), ms);
+  c.on('exit', (code) => { clearTimeout(t); ok(code === 0); }); c.on('error', () => { clearTimeout(t); ok(false); }); });
+async function makeThumb(slug, id) {
+  const t = loadTopic(slug); const v = t && t.variants[id]; const out = thumbFile(slug, id);
+  if (!v || v.status !== 'done' || !out || !fs.existsSync(path.join(variantDir(slug, id), 'index.html'))) return false;
+  const [w, h] = sizeWH(v);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'evo-thumb-'));
+  try {
+    // A wrapper page holds the design in an iframe of exactly its size (as on the canvas); Chrome's window is bigger
+    // (its smallest window is wider than a phone), and the shot is cut back to the design. The iframe sits at 1,1
+    // because sips reads an offset of 0 0 as "centre the crop".
+    const raw = path.join(tmp, 'raw.png'), crop = path.join(tmp, 'crop.png');
+    await run(CHROME, ['--headless=new', '--mute-audio', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', `--user-data-dir=${path.join(tmp, 'p')}`,
+      `--window-size=${Math.max(w, 800) + 16},${h + 200}`, '--virtual-time-budget=3000', `--screenshot=${raw}`,
+      `http://127.0.0.1:${livePort}/thumbwrap/${encodeURIComponent(slug)}/${encodeURIComponent(id)}`]);
+    if (!fs.existsSync(raw)) return false;
+    const sc = Math.min(1, THUMB_BOX[0] / w, THUMB_BOX[1] / h);
+    if (!(await run('sips', ['-c', String(h), String(w), '--cropOffset', '1', '1', raw, '--out', crop]))) return false;
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    if (!(await run('sips', ['-z', String(Math.max(1, Math.round(h * sc))), String(Math.max(1, Math.round(w * sc))), '-s', 'format', 'jpeg', '-s', 'formatOptions', '85', crop, '--out', out + '.tmp.jpg']))) return false;
+    fs.renameSync(out + '.tmp.jpg', out); return true;
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+
 const body = (req) => new Promise((ok) => { let s = ''; req.on('data', (c) => (s += c)); req.on('end', () => { try { ok(s ? JSON.parse(s) : {}); } catch { ok({}); } }); });
 
 async function handle(req, res) {
   const u = new URL(req.url, BASE); const p = decodeURIComponent(u.pathname); const m = req.method;
   let r;
   if (p === '/' ) return sendFile(res, path.join(HERE, 'app.html'));
+  if ((r = p.match(/^\/thumb\/([^/]+)\/([^/]+)\.jpg$/))) {
+    const f = thumbFile(r[1], r[2]); if (!f) return json(res, 400, {});
+    if (thumbFresh(r[1], r[2])) return sendFile(res, f, undefined, 'max-age=31536000, immutable'); // the page asks with ?t=<doneAt>
+    queueThumb(r[1], r[2]); res.writeHead(404, { 'cache-control': 'no-store' }); return res.end(); // not made yet: the page asks again
+  }
+  if ((r = p.match(/^\/thumbwrap\/([^/]+)\/([^/]+)$/))) {
+    const t = loadTopic(r[1]); const v = t && t.variants[r[2]]; if (!v) return json(res, 404, {}); const [w, h] = sizeWH(v);
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+    return res.end(`<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#06070b;overflow:hidden}iframe{position:absolute;left:1px;top:1px;border:0;width:${w}px;height:${h}px;background:#06070b}</style>
+<iframe tabindex="-1" sandbox="allow-scripts allow-same-origin" src="/v/${encodeURIComponent(r[1])}/${encodeURIComponent(r[2])}/index.html"></iframe>
+<script>document.querySelector('iframe').addEventListener('load', (e) => { try { const d = e.target.contentDocument, s = d.createElement('style'); s.textContent = ${JSON.stringify(FRAME_CSS)}; (d.head || d.documentElement).appendChild(s); } catch {} });</script>`);
+  }
+  // The topic's shared art, at one URL for every design so the browser loads and keeps each picture once.
+  if ((r = p.match(/^\/art\/([^/]+)\/(.+)$/))) { const f = within(topicsDir, `${r[1]}/art/${r[2]}`); return f ? sendFile(res, f, undefined, 'max-age=31536000, immutable') : json(res, 400, {}); }
+  if ((r = p.match(/^\/v\/([^/]+)\/([^/]+)\/art\/(.+)$/))) {
+    const shared = within(topicsDir, `${r[1]}/art/${r[3]}`); let linked = false;
+    try { linked = fs.lstatSync(path.join(variantDir(r[1], r[2]), 'art')).isSymbolicLink(); } catch {}
+    if (linked && shared && fs.existsSync(shared)) { res.writeHead(302, { location: `/art/${encodeURIComponent(r[1])}/${encPath(r[3])}?m=${Math.floor(fs.statSync(shared).mtimeMs)}`, 'cache-control': 'no-store' }); return res.end(); }
+  }
   if ((r = p.match(/^\/v\/([^/]+)\/([^/]+)\/(.*)$/))) { const f = within(variantDir(r[1], r[2]), r[3] || 'index.html'); return f ? sendFile(res, f) : json(res, 400, {}); }
   if ((r = p.match(/^\/ref\/([^/]+)\/((?:uploads\/)?[^/]+)$/))) { const f = within(path.join(topicsDir, r[1]), r[2]); return f ? sendFile(res, f) : json(res, 400, {}); }
   if (p.startsWith('/kit/')) {
@@ -279,7 +353,8 @@ async function handle(req, res) {
     for (const k of ['title', 'summary', 'liked', 'note', 'error', 'size', 'dead']) if (k in b) v[k] = b[k];
     if (b.dead) v.liked = false; // a killed design is never a pick
     if (b.status) { v.status = b.status; if (b.status === 'done' || b.status === 'failed') v.doneAt = now(); if (b.status === 'running') { v.startedAt = now(); delete v.doneAt; v.error = ''; } }
-    saveTopic(t); return json(res, 200, v);
+    saveTopic(t); if (b.status === 'done') queueThumb(t.slug, v.id); // the still picture for the canvas
+    return json(res, 200, v);
   }
   if ((r = p.match(/^\/api\/topics\/([^/]+)\/(inbox|say|status)$/)) && m === 'POST') {
     const t = loadTopic(r[1]); if (!t) return json(res, 404, {}); const b = await body(req);
@@ -312,7 +387,7 @@ function emitAll() { for (const res of clients) res.write(`data: ${JSON.stringif
 function serve() {
   fs.mkdirSync(topicsDir, { recursive: true });
   const srv = http.createServer((req, res) => handle(req, res).catch((e) => { try { json(res, 500, { error: String(e) }); } catch {} }));
-  srv.listen(PORT, '127.0.0.1', () => console.log(`ui-evo on http://localhost:${PORT}  data ${HOME}`));
+  srv.listen(PORT, '127.0.0.1', () => { livePort = srv.address().port; console.log(`ui-evo on http://localhost:${livePort}  data ${HOME}`); });
   setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 20e3);
 }
 
@@ -415,6 +490,7 @@ async function main() {
       const t = loadTopic(f._[0]); const v = t && t.variants[f._[1]]; if (!v) throw new Error('no such variant');
       const dir = path.join(topicsDir, t.slug, 'ship', v.id); fs.mkdirSync(dir, { recursive: true });
       fs.copyFileSync(path.join(variantDir(t.slug, v.id), 'index.html'), path.join(dir, 'pick.html'));
+      if (topicArt(t.slug)) linkArt(dir); // pick.html's art/<file> paths open from the ship folder too
       const png = shot(t.slug, v.id, path.join(dir, 'pick.png'));
       const fam = lineage(t, v.id).sort((a, b) => a.round - b.round);
       fs.writeFileSync(path.join(dir, 'SHIP.md'), `# Ship ${v.id} — ${v.title}\n\nTopic: ${t.title}\n\n## The ask\n${t.brief}\n\n## The pick\n${v.summary}\n\n- Working slice: \`${path.join(dir, 'pick.html')}\` (open it at ${BASE}/v/${t.slug}/${v.id}/index.html)\n- Picture: \`${png}\`\n\n## Family line and Billy's notes\n${fam.map((x) => `- round ${x.round} · **${x.id}** ${x.title}${x.note ? ` — "${x.note}"` : ''}`).join('\n')}\n\n## The bar\nThe built version must match the pick. Before the PR goes to review, put the pick's picture and the build's\npicture side by side and fix every difference Billy did not ask for (no extra labels, outlines, search or tabs).\n`);
