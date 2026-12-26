@@ -51,6 +51,17 @@ direction, so it needs:
   grep), so an agent can match real spacing and copy. Agents **read** that code; they never edit a repo.
 - **Fake data that matches the screen**: tickers, SOL amounts, wallet names.
 
+### Art: one shared folder per topic
+
+Pictures the designs show go **once** into `<UI_EVO_HOME>/topics/<slug>/art/`, before the round. Never copy them into each `v/<id>/art/`: 60 copies of a 2 MB picture made one topic 296 MB and the page slow.
+- Resize each picture to about 2× the largest size a design shows it, at most about 200 KB (`magick in.png -filter Lanczos -resize '400x400>' -strip art/name.png`), keeping the name and format. `ref-*` screenshots stay full size because agents read them.
+- `round` links each new `v/<id>/art` to `../../art`, and the brief tells agents to use `art/<file>` and never copy into it. The server sends every design's `art/<file>` to one shared URL (`/art/<slug>/<file>`), so the browser loads each picture once.
+- For an older topic with a copy in each design: back up `v/`, run `artswap.sh <topic folder>` (it stops if the copies differ), then screenshot a few designs before and after.
+
+### Still pictures on the page
+
+When a design is marked `done`, the server makes a still picture of it (`topics/<slug>/thumbs/<id>.jpg`, one headless Chrome at a time). Older designs get theirs the first time the page asks. The canvas and the picks list show these pictures. A design runs live only when opened, in Compare, or (newest round only) after half a second of hover, at most 3 at once. If a design changes after `done`, run `done` again.
+
 ## 3. Listen (the loop)
 
 The page reaches this chat only through the queue. After every reply, keep a waiter running:
